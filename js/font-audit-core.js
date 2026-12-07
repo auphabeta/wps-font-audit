@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.4';
+  var VERSION = '0.2.5';
   var CHUNK_SIZE = 200;
   var MAX_EXCEL_CELLS = 20000;
   var WORD_HIGHLIGHT_INDEX = 7; // WdColorIndex.wdYellow

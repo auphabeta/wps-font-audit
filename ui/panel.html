@@ -20,10 +20,15 @@
     <div><strong id="sumLocations">—</strong><span>文本片段</span></div>
   </section>
   <div id="status" class="status" role="status" aria-live="polite">准备就绪，扫描文档开始检查。</div>
-  <section id="replaceProgress" class="replacement-progress" hidden aria-live="polite">
+  <section id="replaceProgress" class="replacement-progress" hidden>
+    <div id="replaceProgressCard" class="progress-dialog" role="dialog" aria-modal="true" aria-labelledby="replaceProgressTitle" aria-describedby="replaceProgressDetail" tabindex="-1">
+    <div aria-live="polite">
     <div class="progress-heading"><strong id="replaceProgressTitle">正在准备替换，请等待…</strong><span id="replacePercent">0%</span></div>
     <progress id="replaceProgressBar" max="100" value="0" aria-label="字体替换进度"></progress>
     <small id="replaceProgressDetail">请勿编辑正文或关闭 WPS。</small>
+    </div>
+    <button id="btnDismissProgress" class="text-button" hidden>关闭提示</button>
+    </div>
   </section>
   <main class="workspace">
     <section class="font-section" aria-labelledby="listHeading">

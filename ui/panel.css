@@ -208,7 +208,10 @@ body.taskpane { padding: 14px; }
 .replace-confirm > div { display: flex; gap: 8px; }
 .replace-confirm button { padding: 6px 10px; font-size: 10px; }
 
-.replacement-progress { padding: 13px 14px; margin: 0 0 16px; border: 1px solid #cbdac5; border-radius: 10px; background: #fff; }
+.replacement-progress { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 18px; background: #1d302b66; backdrop-filter: blur(3px); }
+.progress-dialog { width: 100%; max-width: 410px; max-height: 90vh; overflow: auto; padding: 23px; border: 1px solid #cbdac5; border-radius: 16px; background: #fafbf8; box-shadow: 0 18px 70px #12291c33; outline: none; }
+.progress-dialog .progress-heading { font-size: 13px; }
+.progress-dialog #btnDismissProgress { display: block; margin: 10px 0 0 auto; }
 .progress-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 11px; color: var(--accent); }
 .progress-heading strong { font-weight: 600; }
 .progress-heading > span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
@@ -216,5 +219,5 @@ body.taskpane { padding: 14px; }
 .replacement-progress progress::-webkit-progress-bar { background: #e2e9dd; }
 .replacement-progress progress::-webkit-progress-value { background: #205a45; border-radius: 6px; }
 .replacement-progress small { display: block; font-size: 10px; color: var(--muted); line-height: 1.8; }
-.replacement-progress.error { border-color: #d8b7a3; }
+.replacement-progress.error .progress-dialog { border-color: #d8b7a3; }
 .replacement-progress.error .progress-heading { color: #9b533a; }

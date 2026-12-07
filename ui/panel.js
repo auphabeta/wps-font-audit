@@ -3,7 +3,7 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   var colors = [
@@ -118,7 +118,7 @@
     renderList(); renderDetail();
   }
   async function refreshScan() {
-      els.replaceProgress.hidden = true;
+      hideProgress();
       els.replaceConfirm.hidden = true;
       status('正在扫描，请保持当前文档不变…','busy');
       state.result = null; state.selected = ''; state.position = -1;
@@ -214,9 +214,30 @@
     els.replaceConfirm.hidden = false;
   });
   els.btnReplaceCancel.addEventListener('click', function () {els.replaceConfirm.hidden = true;});
+  var dismissProgressTimer = null;
+  function hideProgress() {
+    if (dismissProgressTimer !== null) clearTimeout(dismissProgressTimer);
+    dismissProgressTimer = null;
+    var wasVisible = !els.replaceProgress.hidden;
+    els.replaceProgress.hidden = true;
+    if (wasVisible && typeof els.btnScan.focus === 'function') els.btnScan.focus();
+  }
+  els.btnDismissProgress.addEventListener('click', function () {if (!state.busy) hideProgress();});
+  window.addEventListener('keydown', function (event) {
+    if (els.replaceProgress.hidden) return;
+    if (event.key === 'Escape' && !state.busy) {event.preventDefault(); hideProgress();}
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      var target = els.btnDismissProgress.hidden ? els.replaceProgressCard : els.btnDismissProgress;
+      if (typeof target.focus === 'function') target.focus();
+    }
+  });
   function showReplaceProgress(p) {
     var labels = {prepare:'正在准备替换',validate:'正在校验匹配字体',clear:'正在恢复临时标记',backup:'正在备份原字体',persist:'正在保存恢复备份',replace:'正在替换并验证字体',finish:'正在更新字体统计',complete:'字体替换完成',rollback:'替换失败，正在恢复原字体'};
+    var opening = els.replaceProgress.hidden;
     els.replaceProgress.hidden = false;
+    els.btnDismissProgress.hidden = true;
+    if (opening && typeof els.replaceProgressCard.focus === 'function') els.replaceProgressCard.focus();
     els.replaceProgress.className = 'replacement-progress';
     els.replaceProgressTitle.textContent = labels[p.phase] + (p.phase === 'complete' ? '' : '，请等待…');
     els.replacePercent.textContent = p.percent + '%';
@@ -236,13 +257,19 @@
     if (els.replaceConfirm.hidden || !selected()) return;
     els.replaceConfirm.hidden = true;
     status('正在替换字体并验证结果…', 'busy');
+    if (dismissProgressTimer !== null) clearTimeout(dismissProgressTimer);
+    dismissProgressTimer = null;
     showReplaceProgress.writeStarted = 0;
     showReplaceProgress({phase:'prepare',percent:0,completed:0,total:0,elapsedMs:0});
     try {
       var info = await window.FontAudit.replaceFont(state.selected, els.targetFont.value.trim(), {onProgress:showReplaceProgress});
       applyResult(info.result, info.target);
+      els.btnDismissProgress.hidden = false;
+      els.replaceProgressDetail.textContent += ' 此提示将在 2 秒后自动关闭。';
+      dismissProgressTimer = setTimeout(hideProgress, 2000);
       status('已将“' + info.source + '”的 ' + info.replaced + ' 处片段替换为“' + info.target + '”。可在“扫描范围与恢复”中撤销上次替换。', 'success');
     } catch (e) {
+      els.btnDismissProgress.hidden = false;
       els.replaceProgress.className = 'replacement-progress error';
       els.replaceProgressTitle.textContent = '替换未完成';
       els.replacePercent.textContent = '未完成';
