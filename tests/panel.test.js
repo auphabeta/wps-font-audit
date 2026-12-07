@@ -9,17 +9,18 @@ function panel(storage = new Map(), host = 'wps') {
   }
   elements.sortOrder.value='characters';
   const calls=[];
+  let scans=0;
   const document={getElementById:id=>elements[id],body:{classList:{add(){},toggle(){}}}};
   const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{
-    async scan(){return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
+    async scan(){scans++;return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
     async highlightFont(name,options){calls.push({name,index:options.colorIndex});return {applied:1};},
-    async replaceFont(source,target){calls.push({source,target});return {source,target,replaced:1};},
+    async replaceFont(source,target){calls.push({source,target});return {source,target,replaced:1,result:{host:'wps',documentName:'sample',totalCharacters:6,totalLocations:1,warnings:[],fonts:[{name:target,characters:6,occurrences:1,samples:['Test'],locations:[]}]}};},
     async undoFontReplacement(){calls.push({undo:true});return {restored:1};},
     async clearHighlight(){return {cleared:1};}
   }};
   vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout,console});
   const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(){return {getAttribute:key=>key===attribute?value:null};}}});
-  return {elements,storage,calls,choose};
+  return {elements,storage,calls,choose,get scans(){return scans;}};
 }
 test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
   const f=panel();
@@ -50,6 +51,7 @@ test('font replacement requires selection, target and explicit inline confirmati
   f.elements.btnReplace.events.click();await f.elements.btnReplaceConfirm.events.click();
   assert.deepEqual(f.calls,[{source:'Arial',target:'宋体'}]);assert.equal(f.elements.replaceConfirm.hidden,true);
   assert.match(f.elements.status.textContent,/已将/);
+  assert.equal(f.scans,1);assert.equal(f.elements.sumFonts.textContent,'1');assert.equal(f.elements.selectedName.textContent,'宋体');
   await f.elements.btnUndoReplace.events.click();assert.deepEqual(f.calls[1],{undo:true});assert.match(f.elements.status.textContent,/已撤销/);
 });
 

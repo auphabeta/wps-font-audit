@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.1';
+  var VERSION = '0.2.2';
   var CHUNK_SIZE = 200;
   var MAX_EXCEL_CELLS = 20000;
   var WORD_HIGHLIGHT_INDEX = 7; // WdColorIndex.wdYellow
@@ -869,9 +869,9 @@
       if (!await writeFontNames(info.doc, items[k], desired)) { failed = true; break; }
       if (k % 40 === 0) await new Promise(function (resolve) { setTimeout(resolve, 0); });
     }
-    state.scanResult = null;
-    state.runs = [];
     if (failed) {
+      state.scanResult = null;
+      state.runs = [];
       var restored = true;
       for (var r = items.length - 1; r >= 0; r--) {
         if (!await writeFontNames(info.doc, items[r], items[r].names)) restored = false;
@@ -880,7 +880,14 @@
       throw new Error(restored ? '字体替换未通过读回验证，已恢复原字体。请重新扫描。' : '部分字体未恢复，备份已保留，请点击“撤销上次替换”重试。');
     }
     await call(context.app, 'ScreenRefresh', []);
-    return {replaced: targets.length, source: sourceName, target: targetName};
+    // 字体名写入已逐段读回验证，文字与位置不变，无需再扫描整个文档。
+    state.runs = mergeWordRuns(state.runs.map(function (run) {
+      return Object.assign({}, run, normalizeFontName(run.font) === sourceName ? {font: targetName} : {});
+    }));
+    state.scanResult = aggregateRuns(state.runs);
+    state.selectedFont = '';
+    var result = Object.assign({host: state.host, documentName: info.name, warnings: []}, state.scanResult);
+    return {replaced: targets.length, source: sourceName, target: targetName, result: result};
   }
 
   async function undoFontReplacement() {

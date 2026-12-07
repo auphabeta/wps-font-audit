@@ -25,7 +25,7 @@ npm run install:local      # 更新已安装版本（重新复制当前代码）
 npm run uninstall:local    # 移除本插件注册，保留文件与备份
 ```
 
-Mac 安装目录：`~/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons/wps-font-audit_0.2.1`。
+Mac 安装目录：`~/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons/wps-font-audit_0.2.2`。
 
 配置与旧版本备份：同级 `.font-audit-backups` 目录。备份不会自动覆盖当前配置，避免影响之后安装的其他插件。
 
@@ -88,7 +88,7 @@ npm run publish
 1. 扫描文档，在左侧选择要替换的原字体。
 2. 在右侧“替换字体 → 替换为”下拉框选择当前文档中已扫描到的其他字体。列表不包含所选原字体，也不加入文档外的常见字体。文档只有一种字体时，目标选择和替换按钮禁用。
 3. 点击“替换此字体”，核对原字体、目标字体和片段数，点击“确认替换”。临时颜色标记会先恢复。
-4. 替换会统一匹配片段的中西文字体名称，保留字号、粗体等其他格式，并自动刷新统计。字体变化可能影响分页，请检查排版后保存。
+4. 替换会统一匹配片段的中西文字体名称，保留字号、粗体等其他格式，并直接更新统计（不重新扫描全文）。字体变化可能影响分页，请检查排版后保存。
 5. 页脚展开“扫描范围与恢复”，点击“撤销上次替换”可恢复当前文件最近一次替换前的字体设置。每个文件只保留最近一次替换备份；备份跨面板重开保留。正文位置变化或替换后手动改过字体时会拒绝不安全的撤销。
 
 写入前持久保存原字体名称，写入后重新获取原生 Range 读回验证。失败会尝试回滚；未恢复的位置保留备份。实现依据：[WPS Font 对象](https://open.wps.cn/documents/app-integration-dev/wps365/client/wpsoffice/jsapi/wps/Font/obj)。本轮已通过自动化与浏览器布局测试，Mac WPS 原生替换仍待实机验证（测试时 WPS 首页新建入口无响应）。
@@ -96,6 +96,6 @@ npm run publish
 
 ## 分享给其他 Mac 用户
 
-开发机执行 `npm run package:mac`，生成 `dist/wps-font-audit-0.2.1-macos.zip` 及 SHA-256 校验文件。分享包只包含插件运行文件、无需 Node 的安装/卸载脚本与中文说明，不包含 node_modules、测试数据或个人配置。
+开发机执行 `npm run package:mac`，生成 `dist/wps-font-audit-0.2.2-macos.zip` 及 SHA-256 校验文件。分享包只包含插件运行文件、无需 Node 的安装/卸载脚本与中文说明，不包含 node_modules、测试数据或个人配置。
 
 接收者：先安装并启动过 WPS，保存并完全退出 WPS，完整解压 ZIP 后双击 `install.command`，再打开 WPS 文字使用。卸载入口是 `uninstall.command`。参见 [Mac 分享包安装说明](docs/distribution-macos.md)。本包是未签名的内部测试分发包；Intel 与其他 WPS 发行版兼容性尚待验证，不适用于 Windows。

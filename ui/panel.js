@@ -104,6 +104,19 @@
     els.locationNote.textContent = font.occurrences > font.locations.length ? '仅保留前 ' + font.locations.length + ' 处定位记录；标记覆盖全部匹配。' : '点击片段定位；↑ ↓ 可循环浏览所有位置。';
     controls();
   }
+  function applyResult(result, selectedName) {
+    state.result = result;
+    state.selected = selectedName || '';
+    if (selectedName) els.txtFilter.value = '';
+    state.position = -1;
+    els.replaceConfirm.hidden = true;
+    els.documentName.textContent = result.documentName;
+    els.sumHost.textContent = hostLabels[result.host];
+    els.sumFonts.textContent = number(result.fonts.length);
+    els.sumChars.textContent = number(result.totalCharacters);
+    els.sumLocations.textContent = number(result.totalLocations);
+    renderList(); renderDetail();
+  }
   async function refreshScan() {
       els.replaceConfirm.hidden = true;
       status('正在扫描，请保持当前文档不变…','busy');
@@ -117,13 +130,7 @@
           if (p.phase === 'sheet') status('正在扫描工作表：' + p.sheet,'busy');
           if (p.phase === 'slide') status('正在扫描幻灯片：' + p.slide + ' / ' + p.totalSlides,'busy');
         }});
-        state.result = result;
-        els.documentName.textContent = result.documentName;
-        els.sumHost.textContent = hostLabels[result.host];
-        els.sumFonts.textContent = number(result.fonts.length);
-        els.sumChars.textContent = number(result.totalCharacters);
-        els.sumLocations.textContent = number(result.totalLocations);
-        renderList();
+        applyResult(result);
         status(result.warnings.length ? result.warnings.join(' ') : '扫描完成 · 选择字体查看片段，点击“标记全部位置”查看正文分布。', result.warnings.length ? 'error' : 'success');
       } catch (e) {els.fontList.innerHTML = '<div class="empty"><strong>扫描未完成</strong><p>查看上方提示后重试。</p></div>'; throw e;}
   }
@@ -212,7 +219,7 @@
     status('正在替换字体并验证结果…', 'busy');
     try {
       var info = await window.FontAudit.replaceFont(state.selected, els.targetFont.value.trim());
-      await refreshScan();
+      applyResult(info.result, info.target);
       status('已将“' + info.source + '”的 ' + info.replaced + ' 处片段替换为“' + info.target + '”。可在“扫描范围与恢复”中撤销上次替换。', 'success');
     } catch (e) {
       state.result = null; state.selected = ''; renderDetail();

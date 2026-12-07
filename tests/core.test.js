@@ -193,7 +193,7 @@ test('font replacement changes only matching runs and undo restores names and hi
   const result=await f.api.replaceFont('Arial','宋体');assert.equal(result.replaced,1);
   assert.deepEqual(f.names,['宋体','宋体','宋体','宋体','Calibri','Calibri']);
   assert.deepEqual(f.colors,[4,4,0,0,0,0]);
-  await assert.rejects(f.api.highlightFont('Arial'),/先扫描/);
+  await assert.rejects(f.api.highlightFont('Arial'),/没有匹配/);
   assert.equal((await f.api.scan()).fonts.find(x=>x.name==='宋体').characters,4);
   await f.api.undoFontReplacement();assert.deepEqual(f.names,['Arial','Arial','Arial','Arial','Calibri','Calibri']);assert.equal(f.storage.size,0);
 });
@@ -232,4 +232,18 @@ test('replacement undo survives reopening and guards document edits and manual f
   await assert.rejects(context.FontAudit.undoFontReplacement(),/手动修改/);
   f.names[0]='宋体';await context.FontAudit.undoFontReplacement();
   assert.deepEqual(f.names,['Arial','Arial','Arial','Arial','Calibri','Calibri']);
+});
+
+test('replacement returns updated merged statistics and supports another replacement without scanning',async()=>{
+  const f=fixture();await f.api.scan();
+  const changed=await f.api.replaceFont('Arial','Calibri');
+  assert.equal(changed.result.fonts.length,1);
+  assert.equal(changed.result.fonts[0].characters,6);
+  assert.equal(changed.result.fonts[0].occurrences,1);
+  assert.equal(changed.result.fonts[0].locations[0].start,0);
+  assert.equal(changed.result.fonts[0].locations[0].end,6);
+  await f.api.locate(changed.result.fonts[0].locations[0]);
+  const second=await f.api.replaceFont('Calibri','宋体');
+  assert.equal(second.result.fonts[0].name,'宋体');
+  assert.deepEqual(f.names,Array(6).fill('宋体'));
 });
