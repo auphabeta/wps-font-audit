@@ -3,7 +3,7 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['targetFont','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   var colors = [
@@ -118,6 +118,7 @@
     renderList(); renderDetail();
   }
   async function refreshScan() {
+      els.replaceProgress.hidden = true;
       els.replaceConfirm.hidden = true;
       status('正在扫描，请保持当前文档不变…','busy');
       state.result = null; state.selected = ''; state.position = -1;
@@ -213,15 +214,40 @@
     els.replaceConfirm.hidden = false;
   });
   els.btnReplaceCancel.addEventListener('click', function () {els.replaceConfirm.hidden = true;});
+  function showReplaceProgress(p) {
+    var labels = {prepare:'正在准备替换',validate:'正在校验匹配字体',clear:'正在恢复临时标记',backup:'正在备份原字体',persist:'正在保存恢复备份',replace:'正在替换并验证字体',finish:'正在更新字体统计',complete:'字体替换完成',rollback:'替换失败，正在恢复原字体'};
+    els.replaceProgress.hidden = false;
+    els.replaceProgress.className = 'replacement-progress';
+    els.replaceProgressTitle.textContent = labels[p.phase] + (p.phase === 'complete' ? '' : '，请等待…');
+    els.replacePercent.textContent = p.percent + '%';
+    els.replaceProgressBar.value = p.percent;
+    var elapsed = Math.floor(p.elapsedMs/1000);
+    var detail = p.total > 1 ? '当前阶段：' + number(p.completed) + ' / ' + number(p.total) + ' 个片段 · ' : '';
+    detail += '已用时 ' + elapsed + ' 秒';
+    // 仅估算当前替换阶段；准备阶段和全程没有稳定的速度依据。
+    if (p.phase === 'replace' && p.completed === 0) showReplaceProgress.writeStarted = p.elapsedMs;
+    if (p.phase === 'replace' && p.completed > 0 && p.completed < p.total) {
+      var span = p.elapsedMs - showReplaceProgress.writeStarted;
+      if (span >= 3000 && p.completed >= 3) detail += ' · 本阶段预计还需约 ' + Math.max(1,Math.ceil(span/p.completed*(p.total-p.completed)/1000)) + ' 秒';
+    }
+    els.replaceProgressDetail.textContent = detail + (p.phase === 'complete' ? ' · 统计已更新。' : '。请勿编辑正文或关闭 WPS。');
+  }
   els.btnReplaceConfirm.addEventListener('click', function () {return action(async function () {
     if (els.replaceConfirm.hidden || !selected()) return;
     els.replaceConfirm.hidden = true;
     status('正在替换字体并验证结果…', 'busy');
+    showReplaceProgress.writeStarted = 0;
+    showReplaceProgress({phase:'prepare',percent:0,completed:0,total:0,elapsedMs:0});
     try {
-      var info = await window.FontAudit.replaceFont(state.selected, els.targetFont.value.trim());
+      var info = await window.FontAudit.replaceFont(state.selected, els.targetFont.value.trim(), {onProgress:showReplaceProgress});
       applyResult(info.result, info.target);
       status('已将“' + info.source + '”的 ' + info.replaced + ' 处片段替换为“' + info.target + '”。可在“扫描范围与恢复”中撤销上次替换。', 'success');
     } catch (e) {
+      els.replaceProgress.className = 'replacement-progress error';
+      els.replaceProgressTitle.textContent = '替换未完成';
+      els.replacePercent.textContent = '未完成';
+      els.replaceProgressBar.value = 0;
+      els.replaceProgressDetail.textContent = e.message || String(e);
       state.result = null; state.selected = ''; renderDetail();
       els.fontList.innerHTML = '<div class="empty">请重新扫描，或撤销上次替换。</div>';
       throw e;

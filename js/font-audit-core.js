@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.3';
+  var VERSION = '0.2.4';
   var CHUNK_SIZE = 200;
   var MAX_EXCEL_CELLS = 20000;
   var WORD_HIGHLIGHT_INDEX = 7; // WdColorIndex.wdYellow
@@ -221,7 +221,8 @@
     return normalizeFontName(match[1].replace(/["']/g, '').split(',')[0]);
   }
 
-  async function splitWordRange(doc, start, end, app, progress) {
+  async function splitWordRange(doc, start, end, app, progress, onWork) {
+    if (onWork) await onWork();
     if (end <= start) return [];
 
     var range = await call(doc, 'Range', [start, end]);
@@ -285,8 +286,8 @@
     }
 
     var mid = Math.floor((start + end) / 2);
-    var left = await splitWordRange(doc, start, mid, app, progress);
-    var right = await splitWordRange(doc, mid, end, app, progress);
+    var left = await splitWordRange(doc, start, mid, app, progress, onWork);
+    var right = await splitWordRange(doc, mid, end, app, progress, onWork);
     return left.concat(right);
   }
 
@@ -716,7 +717,7 @@
     return {applied: targets.length, segments: applied, colorIndex: colorIndex, mode: state.highlightMode};
   }
 
-  async function clearHighlight() {
+  async function clearHighlight(options) {
     if (!state.highlights.length) {
       var app = getApp();
       var info = await documentInfo(app, await detectHost(app));
@@ -737,6 +738,7 @@
       var item = state.highlights[i];
       if (await checkedWrite(state.owner, item.start, item.end, item.oldIndex)) cleared++;
       else remaining.unshift(item);
+      if (options && options.onWork) await options.onWork(state.highlights.length-i,state.highlights.length);
     }
     state.highlights = remaining;
     saveRecovery();
@@ -807,15 +809,16 @@
     return names;
   }
 
-  async function backupFonts(doc, start, end, items) {
+  async function backupFonts(doc, start, end, items, onWork) {
+    if (onWork) await onWork();
     var range = await call(doc, 'Range', [start, end]);
     if (!visibleLength(await g(range, 'Text'))) return;
     var names = await readFontNames(doc, start, end);
     var mixed = Object.keys(names).some(function (key) { return !validFontValue(names[key]); });
     if (mixed && end - start > 1) {
       var mid = Math.floor((start + end) / 2);
-      await backupFonts(doc, start, mid, items);
-      await backupFonts(doc, mid, end, items);
+      await backupFonts(doc, start, mid, items, onWork);
+      await backupFonts(doc, mid, end, items, onWork);
       return;
     }
     if (!validFontValue(names.Name) || mixed) throw new Error('无法完整备份字体名称，未替换。');
@@ -842,7 +845,30 @@
     return {app: app, info: info};
   }
 
-  async function replaceFont(sourceName, targetName) {
+  function replacementProgress(options) {
+    var started = Date.now(), lastPaint = 0, lastYield = 0;
+    var ranges = {prepare:[0,2],validate:[2,25],clear:[25,30],backup:[30,50],persist:[50,52],replace:[52,98],finish:[98,99],complete:[100,100],rollback:[0,100]};
+    return async function (phase, completed, total, force) {
+      var now = Date.now(), bounds = ranges[phase];
+      var ratio = total > 0 ? Math.min(1, completed / total) : 0;
+      if (force || now - lastPaint >= 80) {
+        if (options && typeof options.onProgress === 'function') {
+          try { options.onProgress({phase:phase, completed:completed, total:total,
+            percent:Math.floor(bounds[0]+(bounds[1]-bounds[0])*ratio), elapsedMs:now-started}); } catch (e) {}
+        }
+        lastPaint = now;
+      }
+      // 原生调用和 await 微任务本身不会让浏览器绘制，必须定期切回事件循环。
+      if (force || now - lastYield >= 32) {
+        await new Promise(function (resolve) { setTimeout(resolve, 0); });
+        lastYield = Date.now();
+      }
+    };
+  }
+
+  async function replaceFont(sourceName, targetName, options) {
+    var progress = replacementProgress(options);
+    await progress('prepare', 0, 1, true);
     if (typeof targetName !== 'string' || !targetName.trim() || targetName.trim().length > 128 || /[\x00-\x1f]/.test(targetName)) {
       throw new Error('请输入有效的目标字体名称。');
     }
@@ -857,38 +883,50 @@
     var matchedCount = targets.length;
     var checkedTargets = [];
     for (var i = 0; i < targets.length; i++) {
-      var parts = await splitWordRange(info.doc, targets[i].start, targets[i].end, context.app);
+      await progress('validate', i, targets.length, i === 0);
+      var parts = await splitWordRange(info.doc, targets[i].start, targets[i].end, context.app, null, function () {return progress('validate', i, targets.length);});
       var count = parts.reduce(function (sum, part) { return sum + part.count; }, 0);
       if (count !== targets[i].count || parts.some(function (part) { return normalizeFontName(part.font) !== sourceName; })) {
         throw new Error('匹配文字的字体已被修改，未执行替换。请重新扫描；无需先保存文档。');
       }
       checkedTargets = checkedTargets.concat(parts);
     }
+    await progress('validate', targets.length, targets.length, true);
     targets = checkedTargets;
-    await clearHighlight();
+    await progress('clear', 0, 1, true);
+    await clearHighlight({onWork:function (done,total) {return progress('clear',done,total);}});
+    await progress('clear', 1, 1, true);
     var items = [];
-    for (var j = 0; j < targets.length; j++) await backupFonts(info.doc, targets[j].start, targets[j].end, items);
+    for (var j = 0; j < targets.length; j++) {
+      await backupFonts(info.doc, targets[j].start, targets[j].end, items, function () {return progress('backup',j,targets.length);});
+      await progress('backup', j+1, targets.length, j+1 === targets.length);
+    }
     var record = {identity: info.identity, fingerprint: info.fingerprint, source: sourceName, target: targetName, items: items};
     var previous = readReplacements().find(function (item) { return item.identity === info.identity; });
+    await progress('persist', 0, 1, true);
     try { writeReplacement(info.identity, record); }
     catch (e) { throw new Error('无法保存字体替换备份，未替换。'); }
+    await progress('replace', 0, items.length, true);
     var failed = false;
     for (var k = 0; k < items.length; k++) {
       var desired = {};
       Object.keys(items[k].names).forEach(function (key) { desired[key] = targetName; });
       if (!await writeFontNames(info.doc, items[k], desired)) { failed = true; break; }
-      if (k % 40 === 0) await new Promise(function (resolve) { setTimeout(resolve, 0); });
+      await progress('replace', k+1, items.length, k+1 === items.length);
     }
     if (failed) {
       state.scanResult = null;
       state.runs = [];
       var restored = true;
+      await progress('rollback',0,items.length,true);
       for (var r = items.length - 1; r >= 0; r--) {
         if (!await writeFontNames(info.doc, items[r], items[r].names)) restored = false;
+        await progress('rollback',items.length-r,items.length,r === 0);
       }
       if (restored) writeReplacement(info.identity, previous);
       throw new Error(restored ? '字体替换未通过读回验证，已恢复原字体。请重新扫描。' : '部分字体未恢复，备份已保留，请点击“撤销上次替换”重试。');
     }
+    await progress('finish',0,1,true);
     await call(context.app, 'ScreenRefresh', []);
     // 字体名写入已逐段读回验证，文字与位置不变，无需再扫描整个文档。
     state.runs = mergeWordRuns(state.runs.map(function (run) {
@@ -897,6 +935,7 @@
     state.scanResult = aggregateRuns(state.runs);
     state.selectedFont = '';
     var result = Object.assign({host: state.host, documentName: info.name, warnings: []}, state.scanResult);
+    await progress('complete',1,1,true);
     return {replaced: matchedCount, source: sourceName, target: targetName, result: result};
   }
 

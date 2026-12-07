@@ -42,7 +42,7 @@ function OnOpenFontAuditPanel() {
       try { pane = app.GetTaskPane(paneId); } catch (e) { pane = null; }
     }
     var url = GetUrlPath() + 'ui/panel.html#taskpane';
-    var revision = 'mixed-font-validation-1';
+    var revision = 'replacement-progress-1';
     if (pane && storage && storage.getItem('font_audit_pane_revision') !== revision && typeof pane.Navigate === 'function') pane.Navigate(url);
     // 重复点击仅显示已有侧栏，保留扫描结果和当前位置。
     if (!pane) {

@@ -14,7 +14,7 @@ function panel(storage = new Map(), host = 'wps') {
   const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{
     async scan(){scans++;return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
     async highlightFont(name,options){calls.push({name,index:options.colorIndex});return {applied:1};},
-    async replaceFont(source,target){calls.push({source,target});return {source,target,replaced:1,result:{host:'wps',documentName:'sample',totalCharacters:6,totalLocations:1,warnings:[],fonts:[{name:target,characters:6,occurrences:1,samples:['Test'],locations:[]}]}};},
+    async replaceFont(source,target,options){options.onProgress({phase:'replace',percent:75,completed:1,total:2,elapsedMs:5000});options.onProgress({phase:'complete',percent:100,completed:1,total:1,elapsedMs:6000});calls.push({source,target});return {source,target,replaced:1,result:{host:'wps',documentName:'sample',totalCharacters:6,totalLocations:1,warnings:[],fonts:[{name:target,characters:6,occurrences:1,samples:['Test'],locations:[]}]}};},
     async undoFontReplacement(){calls.push({undo:true});return {restored:1};},
     async clearHighlight(){return {cleared:1};}
   }};
@@ -51,6 +51,7 @@ test('font replacement requires selection, target and explicit inline confirmati
   f.elements.btnReplace.events.click();await f.elements.btnReplaceConfirm.events.click();
   assert.deepEqual(f.calls,[{source:'Arial',target:'宋体'}]);assert.equal(f.elements.replaceConfirm.hidden,true);
   assert.match(f.elements.status.textContent,/已将/);
+  assert.equal(f.elements.replaceProgress.hidden,false);assert.equal(f.elements.replaceProgressBar.value,100);assert.match(f.elements.replaceProgressTitle.textContent,/替换完成/);
   assert.equal(f.scans,1);assert.equal(f.elements.sumFonts.textContent,'1');assert.equal(f.elements.selectedName.textContent,'宋体');
   await f.elements.btnUndoReplace.events.click();assert.deepEqual(f.calls[1],{undo:true});assert.match(f.elements.status.textContent,/已撤销/);
 });

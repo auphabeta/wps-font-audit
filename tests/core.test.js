@@ -4,13 +4,13 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('js/font-audit-core.js', 'utf8');
 function fixture(options = {}) {
-  const colors = [4,4,0,0,0,0];
+  const colors = options.colors || [4,4,0,0,0,0];
   const names = options.names || ['Arial','Arial','Arial','Arial','Calibri','Calibri'];
   const selection = {Start:0, End:0};
   const storage = options.storage || new Map();
   const doc = {
     Name:'test.docx', FullName:'/test.docx',
-    Content:{Start:0,End:6,Text:'ABCDef'},
+    Content:{Start:0,End:options.text ? options.text.length : 6,Text:options.text || 'ABCDef'},
     Range(start,end) {
       const range = {
         Text:doc.Content.Text.slice(start,end),
@@ -257,4 +257,27 @@ test('unsaved replacement accepts merged ranges reporting mixed fonts and still 
   f.names[2]='黑体';
   await assert.rejects(f.api.replaceFont('宋体','Arial'),/字体已被修改/);
   assert.equal(f.names[2],'黑体');
+});
+
+test('replacement reports monotonic staged progress and yields during recursive batches',async()=>{
+  const count=256, phases=[], f=fixture({text:'A'.repeat(count),names:Array(count).fill('Arial'),mixedComposite:true});
+  await f.api.scan();
+  let timerRan=false;setTimeout(()=>{timerRan=true;},0);
+  await f.api.replaceFont('Arial','宋体',{onProgress:p=>{phases.push({...p});}});
+  assert.equal(timerRan,true);
+  for(const phase of ['prepare','validate','clear','backup','persist','replace','finish','complete']) assert.ok(phases.some(p=>p.phase===phase),phase);
+  assert.equal(phases.at(-1).percent,100);
+  for(let i=1;i<phases.length;i++) assert.ok(phases[i].percent>=phases[i-1].percent);
+  const writing=phases.filter(p=>p.phase==='replace');assert.equal(writing.at(-1).completed,count);
+  assert.deepEqual(f.names,Array(count).fill('宋体'));
+});
+test('failed replacement reports rollback without a false completed event',async()=>{
+  const f=fixture({ignoreFontWrite:true}),phases=[];await f.api.scan();
+  await assert.rejects(f.api.replaceFont('Arial','宋体',{onProgress:p=>phases.push(p)}),/未通过读回/);
+  assert.ok(phases.some(p=>p.phase==='rollback'));assert.ok(!phases.some(p=>p.phase==='complete'));
+});
+test('progress observer errors do not interrupt document writes or backup recovery',async()=>{
+  const f=fixture();await f.api.scan();
+  await f.api.replaceFont('Arial','宋体',{onProgress(){throw Error('observer');}});
+  await f.api.undoFontReplacement();assert.deepEqual(f.names,['Arial','Arial','Arial','Arial','Calibri','Calibri']);
 });
