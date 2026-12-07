@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.2';
+  var VERSION = '0.2.3';
   var CHUNK_SIZE = 200;
   var MAX_EXCEL_CELLS = 20000;
   var WORD_HIGHLIGHT_INDEX = 7; // WdColorIndex.wdYellow
@@ -808,6 +808,8 @@
   }
 
   async function backupFonts(doc, start, end, items) {
+    var range = await call(doc, 'Range', [start, end]);
+    if (!visibleLength(await g(range, 'Text'))) return;
     var names = await readFontNames(doc, start, end);
     var mixed = Object.keys(names).some(function (key) { return !validFontValue(names[key]); });
     if (mixed && end - start > 1) {
@@ -850,11 +852,19 @@
     var context = await replacementInfo(), info = context.info;
     var targets = state.runs.filter(function (run) { return normalizeFontName(run.font) === sourceName; });
     if (!targets.length) throw new Error('没有匹配字体，请重新扫描。');
-    // 替换前确认字体没有在扫描后被手动修改。
+    // 扫描结果会合并相邻片段，但 WPS 对合并后的范围可能返回“混合”。
+    // 只复核本次匹配范围的可见文字，不能把大范围的混合值当作字体已改变。
+    var matchedCount = targets.length;
+    var checkedTargets = [];
     for (var i = 0; i < targets.length; i++) {
-      var current = await readFontNames(info.doc, targets[i].start, targets[i].end);
-      if (normalizeFontName(current.Name) !== sourceName) throw new Error('字体已发生变化，请重新扫描后再替换。');
+      var parts = await splitWordRange(info.doc, targets[i].start, targets[i].end, context.app);
+      var count = parts.reduce(function (sum, part) { return sum + part.count; }, 0);
+      if (count !== targets[i].count || parts.some(function (part) { return normalizeFontName(part.font) !== sourceName; })) {
+        throw new Error('匹配文字的字体已被修改，未执行替换。请重新扫描；无需先保存文档。');
+      }
+      checkedTargets = checkedTargets.concat(parts);
     }
+    targets = checkedTargets;
     await clearHighlight();
     var items = [];
     for (var j = 0; j < targets.length; j++) await backupFonts(info.doc, targets[j].start, targets[j].end, items);
@@ -887,7 +897,7 @@
     state.scanResult = aggregateRuns(state.runs);
     state.selectedFont = '';
     var result = Object.assign({host: state.host, documentName: info.name, warnings: []}, state.scanResult);
-    return {replaced: targets.length, source: sourceName, target: targetName, result: result};
+    return {replaced: matchedCount, source: sourceName, target: targetName, result: result};
   }
 
   async function undoFontReplacement() {

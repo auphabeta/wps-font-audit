@@ -19,7 +19,7 @@ function fixture(options = {}) {
       };
       const slots = {Name:names,...(options.scriptNames || {})};
       for (const [key,values] of Object.entries(slots)) Object.defineProperty(range.Font,key,{
-        get() {return values.slice(start,end).every(n=>n===values[start]) ? values[start] : '';},
+        get() {if (key==='Name' && options.mixedComposite && end-start>1) return '';return values.slice(start,end).every(n=>n===values[start]) ? values[start] : '';},
         set(value) {
           if (options.ignoreFontWrite || (options.rejectFont && value === options.rejectFont)) return;
           for(let i=start;i<end;i++) values[i]=value;
@@ -217,7 +217,7 @@ test('ignored font writes cannot report successful replacement',async()=>{
 test('font replacement requires valid target, unchanged document and persistent backup',async()=>{
   const f=fixture();await f.api.scan();
   for(const name of ['', '  ', 'Arial', 'bad\nname']) await assert.rejects(f.api.replaceFont('Arial',name));
-  f.names[0]='other';await assert.rejects(f.api.replaceFont('Arial','宋体'),/字体已发生变化/);
+  f.names[0]='other';await assert.rejects(f.api.replaceFont('Arial','宋体'),/字体已被修改/);
   f.names[0]='Arial';f.options.noStorage=true;
   await assert.rejects(f.api.replaceFont('Arial','宋体'),/无法保存字体替换备份/);
   assert.deepEqual(f.names,['Arial','Arial','Arial','Arial','Calibri','Calibri']);
@@ -246,4 +246,15 @@ test('replacement returns updated merged statistics and supports another replace
   const second=await f.api.replaceFont('Calibri','宋体');
   assert.equal(second.result.fonts[0].name,'宋体');
   assert.deepEqual(f.names,Array(6).fill('宋体'));
+});
+
+test('unsaved replacement accepts merged ranges reporting mixed fonts and still detects real edits',async()=>{
+  const f=fixture({mixedComposite:true});await f.api.scan();
+  const result=await f.api.replaceFont('Arial','Calibri');
+  assert.equal(result.result.fonts.length,1);assert.equal(result.result.totalCharacters,6);
+  await f.api.replaceFont('Calibri','宋体');
+  assert.deepEqual(f.names,Array(6).fill('宋体'));
+  f.names[2]='黑体';
+  await assert.rejects(f.api.replaceFont('宋体','Arial'),/字体已被修改/);
+  assert.equal(f.names[2],'黑体');
 });
