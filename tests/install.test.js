@@ -19,7 +19,7 @@ test('offline install replaces only own online registration and copies runtime f
   const xml = await parseStringPromise(fs.readFileSync(result.registryPath, 'utf8'));
   assert.equal(xml.jsplugins.jspluginonline.length, 1);
   assert.equal(xml.jsplugins.jspluginonline[0].$.name, 'other');
-  assert.equal(xml.jsplugins.jsplugin[0].$.url, 'wps-font-audit_0.2.0');
+  assert.equal(xml.jsplugins.jsplugin[0].$.url, 'wps-font-audit_' + require('../package.json').version);
   for (const file of PAYLOAD) assert(fs.existsSync(path.join(result.destination, file)), file);
   assert(!fs.existsSync(path.join(result.destination, 'node_modules')));
   assert.equal((await manage('status', target)).filesPresent, true);

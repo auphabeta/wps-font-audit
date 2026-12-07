@@ -48,3 +48,28 @@ test('standalone installer checks payload before touching the destination',mac,(
     const target=path.join(temp,'profile');assert.throws(()=>run('install',root,target));assert.equal(fs.existsSync(target),false);
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+test('command entry logs missing payload with a nonzero exit code',mac,()=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'font-audit-command-'));
+  try{
+    const command=path.join(temp,'install.command');fs.copyFileSync('install.command',command);
+    let error;try{execFileSync('/bin/zsh',[command],{input:'\n',encoding:'utf8'});}catch(e){error=e;}
+    assert.equal(error.status,2);
+    const log=fs.readFileSync(path.join(temp,'install.log'),'utf8');
+    assert.match(log,/安装包不完整/);assert.match(log,/退出码：2/);assert.match(log,/ProductVersion/);
+    assert.match(error.stdout,/完整日志/);
+  }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
+
+test('command entry records even an installer that exits silently',mac,()=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'font-audit-command-'));
+  try{
+    fs.copyFileSync('install.command',path.join(temp,'install.command'));
+    fs.writeFileSync(path.join(temp,'package.json'),'{}');fs.mkdirSync(path.join(temp,'scripts'));
+    fs.writeFileSync(path.join(temp,'scripts/install-macos.js'),"ObjC.import('stdlib');function run(){ $.exit(7); }");
+    let error;try{execFileSync('/bin/zsh',[path.join(temp,'install.command')],{input:'\n',encoding:'utf8'});}catch(e){error=e;}
+    assert.equal(error.status,7);
+    assert.match(fs.readFileSync(path.join(temp,'install.log'),'utf8'),/退出码：7/);
+    assert.match(error.stdout,/原因仍需诊断/);
+  }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});

@@ -7,12 +7,12 @@ function run(args) {
   function check(ok, error, message) {
     if (!ok) throw new Error(message + (error[0] ? ': ' + ObjC.unwrap(error[0].localizedDescription) : ''));
   }
-  function mkdir(path) { var e = Ref(); check(fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError($(path), true, $(), e), e, '无法创建目录'); }
-  function copy(from, to) { var e = Ref(); check(fm.copyItemAtPathToPathError($(from), $(to), e), e, '无法复制文件'); }
-  function move(from, to) { var e = Ref(); check(fm.moveItemAtPathToPathError($(from), $(to), e), e, '无法移动文件'); }
+  function mkdir(path) { var e = Ref(); check(fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError($(path), true, $(), e), e, '无法创建目录：' + path); }
+  function copy(from, to) { var e = Ref(); check(fm.copyItemAtPathToPathError($(from), $(to), e), e, '无法复制文件：' + from + ' → ' + to); }
+  function move(from, to) { var e = Ref(); check(fm.moveItemAtPathToPathError($(from), $(to), e), e, '无法移动文件：' + from + ' → ' + to); }
   function remove(path) { if (exists(path)) { var e = Ref(); check(fm.removeItemAtPathError($(path), e), e, '无法清理临时文件'); } }
-  function read(path) { var e = Ref(), s = $.NSString.stringWithContentsOfFileEncodingError($(path), $.NSUTF8StringEncoding, e); check(s && !s.isNil(), e, '无法读取文件'); return ObjC.unwrap(s); }
-  function write(path, text) { var e = Ref(); check($(text).writeToFileAtomicallyEncodingError($(path), true, $.NSUTF8StringEncoding, e), e, '无法写入文件'); }
+  function read(path) { var e = Ref(), s = $.NSString.stringWithContentsOfFileEncodingError($(path), $.NSUTF8StringEncoding, e); check(s && !s.isNil(), e, '无法读取文件：' + path); return ObjC.unwrap(s); }
+  function write(path, text) { var e = Ref(); check($(text).writeToFileAtomicallyEncodingError($(path), true, $.NSUTF8StringEncoding, e), e, '无法写入文件：' + path); }
   var command = args[0] || 'install';
   var rootPath = args[1];
   if (!rootPath || ['install','uninstall','status'].indexOf(command) < 0) throw new Error('安装参数无效。');
@@ -24,7 +24,7 @@ function run(args) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('publish.xml 包含不支持的 DTD，未修改文件。');
   var parseError = Ref();
   var doc = $.NSXMLDocument.alloc.initWithXMLStringOptionsError($(xml), 0, parseError);
-  if (!doc || doc.isNil() || (parseError[0] && !parseError[0].isNil())) throw new Error('publish.xml XML 格式无效，未修改文件。');
+  if (!doc || doc.isNil() || (parseError[0] && !parseError[0].isNil())) throw new Error('publish.xml XML 格式无效，未修改文件：' + registryPath);
   var root = doc.rootElement;
   if (!root || root.isNil() || ObjC.unwrap(root.name) !== 'jsplugins') throw new Error('publish.xml 缺少 jsplugins 根节点，未修改文件。');
   var folder = pkg.name + '_' + pkg.version, destination = target + '/' + folder;
