@@ -1,0 +1,17 @@
+name: 功能建议 / Feature request
+description: 描述你想解决的文档检查或排版问题
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到什么问题？
+      description: "请描述实际工作场景，以及现在如何处理。"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望插件怎样帮助你？
+    validations:
+      required: true

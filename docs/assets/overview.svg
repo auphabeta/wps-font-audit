@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+<title id="title">WPS 字体审计：找到混用字体，再统一正文</title>
+<desc id="desc">工作流示意，非实机截图。示例文档中宋体占百分之九十八，黑体占百分之二。选择黑体可定位或替换为宋体。</desc>
+<rect width="1200" height="660" rx="24" fill="#f3f5ef"/>
+<g font-family="PingFang SC, Microsoft YaHei, sans-serif">
+<rect x="42" y="36" width="48" height="48" rx="12" fill="#205a45"/><text x="48" y="70" font-family="Georgia,serif" font-style="italic" font-size="32" fill="#eadcab">Aa</text>
+<text x="108" y="59" font-size="12" letter-spacing="3" fill="#697a72">WPS FONT AUDIT / macOS</text>
+<text x="108" y="91" font-size="26" font-weight="600" fill="#1d302b">找出混用字体，把正文统一起来。</text>
+<text x="1156" y="61" text-anchor="end" font-size="12" fill="#697a72">工作流示意 · 示例数据</text>
+<rect x="42" y="120" width="1116" height="420" rx="18" fill="#fff" stroke="#d5dfd1"/>
+<rect x="42" y="120" width="1116" height="48" rx="18" fill="#e8eee3"/>
+<text x="64" y="151" font-size="15" fill="#205a45">字体审计</text>
+<text x="1134" y="151" text-anchor="end" font-size="12" fill="#697a72">示例文档.docx</text>
+<line x1="610" y1="192" x2="610" y2="514" stroke="#e2e7df"/>
+<text x="68" y="209" font-size="16" font-weight="600" fill="#1d302b">01 / 查看字体分布</text>
+<rect x="68" y="230" width="514" height="105" rx="12" fill="#f9faf7" stroke="#d5dfd1"/>
+<text x="88" y="262" font-size="19" font-weight="600" fill="#1d302b">宋体</text><text x="562" y="262" text-anchor="end" font-family="Georgia,serif" font-size="24" fill="#205a45">98.0%</text>
+<text x="88" y="288" font-size="13" fill="#697a72">9,800 字符 · 示例统计</text><rect x="88" y="308" width="474" height="5" rx="2" fill="#e2e7df"/><rect x="88" y="308" width="465" height="5" rx="2" fill="#789d77"/>
+<rect x="68" y="349" width="514" height="105" rx="12" fill="#e8f0e3" stroke="#94b097"/>
+<rect x="68" y="362" width="4" height="79" rx="2" fill="#205a45"/>
+<text x="88" y="381" font-size="19" font-weight="600" fill="#1d302b">黑体</text><text x="562" y="381" text-anchor="end" font-family="Georgia,serif" font-size="24" fill="#205a45">2.0%</text>
+<text x="88" y="407" font-size="13" fill="#697a72">200 字符 · 示例统计</text><rect x="88" y="427" width="474" height="5" rx="2" fill="#d5dfd1"/><rect x="88" y="427" width="10" height="5" rx="2" fill="#789d77"/>
+<text x="88" y="491" font-size="14" fill="#697a72">少量混入的字体，也可以逐处定位。</text>
+<text x="638" y="209" font-size="16" font-weight="600" fill="#1d302b">02 / 定位与标记</text>
+<rect x="638" y="230" width="492" height="70" rx="10" fill="#fafbf8" stroke="#e2e7df"/>
+<text x="655" y="256" font-size="12" fill="#697a72">正文片段 / 示例</text>
+<rect x="655" y="266" width="174" height="23" rx="4" fill="#ffef91"/><text x="662" y="283" font-size="15" fill="#1d302b">这段文字使用了黑体。</text>
+<text x="638" y="335" font-size="16" font-weight="600" fill="#1d302b">03 / 替换为文档已有字体</text>
+<text x="638" y="366" font-size="13" fill="#697a72">原字体：黑体 → 目标字体</text>
+<rect x="638" y="381" width="292" height="46" rx="8" fill="#fff" stroke="#c4d2c0"/><text x="654" y="410" font-size="16" fill="#1d302b">宋体</text><path d="m902 400 6 6 6-6" stroke="#697a72" fill="none" stroke-width="2"/>
+<rect x="945" y="381" width="185" height="46" rx="8" fill="#205a45"/><text x="1037" y="410" text-anchor="middle" font-size="15" fill="white">核对范围后替换</text>
+<text x="638" y="467" font-size="13" fill="#697a72">替换成功直接更新统计，无需再扫全文。</text>
+<text x="638" y="491" font-size="13" fill="#697a72">可撤销最近一次替换；试用时请使用副本。</text>
+<g fill="#205a45" font-size="16"><text x="54" y="584">内嵌 WPS 侧栏</text><text x="335" y="584">多字体 / 多色标记</text><text x="661" y="584">正文统一替换</text><text x="965" y="584">CSV 清单导出</text></g>
+<text x="54" y="623" font-size="12" fill="#697a72">Mac 测试版 · 安装包未签名 · 使用范围与验证进度见 README · 非官方工具</text>
+</g></svg>

@@ -1,0 +1,46 @@
+name: 安装或功能问题 / Bug report
+description: 反馈安装失败、扫描、标记或字体替换问题
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "请勿上传真实业务文档。日志中的用户名、路径与文件名请先隐去。"
+  - type: input
+    id: plugin
+    attributes:
+      label: 插件版本 / Plugin version
+      placeholder: "例如 0.2.3"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS、芯片与 WPS 完整版本
+      placeholder: "macOS 版本 / Apple Silicon 或 Intel / WPS 版本"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题环节
+      options:
+        - 安装或加载
+        - 扫描或定位
+        - 颜色标记或恢复
+        - 字体替换或撤销
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 操作步骤、预期与实际结果
+      description: "能否在虚构内容的副本文档复现？大致字符数与字体种类是多少？"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 错误信息 / 日志
+      description: "安装失败请粘贴 install.log，先隐去个人路径。"
+      render: text
