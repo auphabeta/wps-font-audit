@@ -7,13 +7,15 @@ function fixture(options = {}) {
   const colors = options.colors || [4,4,0,0,0,0];
   const names = options.names || ['Arial','Arial','Arial','Arial','Calibri','Calibri'];
   const selection = {Start:0, End:0};
+  const metrics={ranges:0,textReads:0};
   const storage = options.storage || new Map();
   const doc = {
     Name:'test.docx', FullName:'/test.docx',
     Content:{Start:0,End:options.text ? options.text.length : 6,Text:options.text || 'ABCDef'},
     Range(start,end) {
+      metrics.ranges++;
       const range = {
-        Text:doc.Content.Text.slice(start,end),
+        get Text(){metrics.textReads++;return doc.Content.Text.slice(start,end);},
         Font:{},
         Select() {if (!options.noSelect) {selection.Start = start; selection.End = end;}},
       };
@@ -42,7 +44,7 @@ function fixture(options = {}) {
   };
   const context = {Application:app,localStorage,setTimeout,console};
   vm.runInNewContext(source,context);
-  return {api:context.FontAudit,doc,app,colors,storage,options,names};
+  return {api:context.FontAudit,doc,app,colors,storage,options,names,metrics};
 }
 test('scan mixed fonts and count text, locate verifies native selection', async()=>{
   const f=fixture(), result=await f.api.scan();
@@ -280,4 +282,29 @@ test('progress observer errors do not interrupt document writes or backup recove
   const f=fixture();await f.api.scan();
   await f.api.replaceFont('Arial','宋体',{onProgress(){throw Error('observer');}});
   await f.api.undoFontReplacement();assert.deepEqual(f.names,['Arial','Arial','Arial','Arial','Calibri','Calibri']);
+});
+
+test('400000-character uniform document scans with fewer than 20 range calls',async()=>{
+  const count=400000,f=fixture({text:'A'.repeat(count),names:Array(count).fill('Arial')}),progress=[];
+  const result=await f.api.scan({onProgress:p=>progress.push(p)});
+  assert.equal(result.totalCharacters,count);assert.equal(result.fonts.length,1);assert.equal(result.totalLocations,1);
+  assert.ok(f.metrics.ranges<20,JSON.stringify(f.metrics));assert.equal(f.metrics.textReads,0);
+  assert.equal(progress.at(-1).scanned,count);
+  for(let i=1;i<progress.length;i++)assert.ok(progress[i].scanned>=progress[i-1].scanned);
+});
+test('snapshot scan preserves mixed font character counts and control character exclusions',async()=>{
+  const count=12000,names=[],text=[];
+  const expected={Arial:0,Calibri:0};
+  for(let i=0;i<count;i++){
+    const name=i%37<20?'Arial':'Calibri',char=i%53===0?'\r':'X';
+    names.push(name);text.push(char);if(char!=='\r')expected[name]++;
+  }
+  const f=fixture({text:text.join(''),names});
+  const result=await f.api.scan();
+  for(const font of result.fonts)assert.equal(font.characters,expected[font.name]);
+  assert.equal(result.totalCharacters,expected.Arial+expected.Calibri);assert.equal(f.metrics.textReads,0);
+});
+test('scan falls back to native text when WPS positions do not match snapshot length',async()=>{
+  const f=fixture();f.doc.Content.End=7;
+  const result=await f.api.scan();assert.equal(result.totalCharacters,6);assert.ok(f.metrics.textReads>0);
 });

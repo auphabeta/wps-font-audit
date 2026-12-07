@@ -31,7 +31,7 @@ If installation fails, the entry script records output and the exit code in `ins
 
 ## Beta status and limits
 
-The primary target is **WPS Writer on macOS**. The repository currently has 43 automated tests. Scanning, navigation, and highlight restoration have Mac test records; native font replacement and compatibility across WPS versions need more validation. Intel Macs have not been validated. No Windows installer is provided.
+The primary target is **WPS Writer on macOS**. The repository currently has 46 automated tests. Scanning, navigation, and highlight restoration have Mac test records; native font replacement and compatibility across WPS versions need more validation. Intel Macs have not been validated. No Windows installer is provided.
 
 Only the document body is covered; headers, footers, floating text boxes, and comments are excluded. Spreadsheet/presentation scan interfaces remain experimental and do not support font replacement. This is not a missing-font, font-license, or embedded-font extraction tool.
 

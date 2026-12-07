@@ -3,8 +3,9 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.5';
-  var CHUNK_SIZE = 200;
+  var VERSION = '0.2.6';
+  var CHUNK_SIZE = 4096;
+  var MAX_WORD_CHUNK = 32768;
   var MAX_EXCEL_CELLS = 20000;
   var WORD_HIGHLIGHT_INDEX = 7; // WdColorIndex.wdYellow
 
@@ -221,16 +222,15 @@
     return normalizeFontName(match[1].replace(/["']/g, '').split(',')[0]);
   }
 
-  async function splitWordRange(doc, start, end, app, progress, onWork) {
-    if (onWork) await onWork();
+  async function splitWordRange(doc, start, end, app, progress, onWork, snapshot) {
+    if (onWork) await onWork(start, end);
     if (end <= start) return [];
 
     var range = await call(doc, 'Range', [start, end]);
     if (!range) return [];
     var fontObj = await g(range, 'Font');
-    var text = await g(range, 'Text');
     var name = normalizeFontName(await g(fontObj, 'Name'));
-    var count = visibleLength(text);
+    var text, count;
 
     if (progress) {
       progress({
@@ -258,6 +258,16 @@
       name === '混合' ||
       name === '(混合)' || name === '9999999' || name === '-9999999';
 
+    // 混合范围只读取字体；无需跨进程重复获取中间节点的正文。
+    if (!isMixed || end - start <= 1) {
+      if (snapshot) {
+        count = snapshot.prefix[end-snapshot.origin] - snapshot.prefix[start-snapshot.origin];
+        text = snapshot.text.slice(start-snapshot.origin, Math.min(end-snapshot.origin,start-snapshot.origin+160));
+      } else {
+        text = await g(range, 'Text');
+        count = visibleLength(text);
+      }
+    }
     if (!isMixed && count > 0) {
       return [
         {
@@ -271,6 +281,7 @@
       ];
     }
 
+    if (!isMixed && count === 0) return [];
     if (end - start <= 1) {
       if (count <= 0) return [];
       return [
@@ -286,8 +297,8 @@
     }
 
     var mid = Math.floor((start + end) / 2);
-    var left = await splitWordRange(doc, start, mid, app, progress, onWork);
-    var right = await splitWordRange(doc, mid, end, app, progress, onWork);
+    var left = await splitWordRange(doc, start, mid, app, progress, onWork, snapshot);
+    var right = await splitWordRange(doc, mid, end, app, progress, onWork, snapshot);
     return left.concat(right);
   }
 
@@ -307,26 +318,47 @@
       end = contentText ? String(contentText).length : 0;
     }
 
-    var runs = [];
-    for (var p = start; p < end; p += CHUNK_SIZE) {
-      var chunkEnd = Math.min(end, p + CHUNK_SIZE);
-      var part = await splitWordRange(doc, p, chunkEnd, app, progress);
-      runs = runs.concat(part);
-      if (progress) {
-        progress({
-          phase: 'chunk',
-          start: p,
-          end: chunkEnd,
-          scanned: chunkEnd - start,
-          total: end - start
-        });
+    // 只有字符位置与完整正文长度严格一致时才复用文本快照；否则走原生读取路径。
+    var fullText = String(await g(content, 'Text') || ''), snapshot = null;
+    if (fullText.length === end-start) {
+      var prefix = new Uint32Array(fullText.length+1);
+      for (var n=0; n<fullText.length; n++) {
+        var code=fullText.charCodeAt(n);
+        prefix[n+1]=prefix[n]+(code!==13 && code!==10 && code!==7 && code!==11 && code!==12 ? 1 : 0);
       }
-      await new Promise(function (resolve) { setTimeout(resolve, 0); });
+      snapshot={text:fullText,origin:start,prefix:prefix};
     }
-    var merged = mergeWordRuns(runs);
-    for (var i = 0; i < merged.length; i++) {
-      var whole = await call(doc, 'Range', [merged[i].start, merged[i].end]);
-      merged[i].sample = sampleText(await g(whole, 'Text'));
+    var runs = [], chunkSize = CHUNK_SIZE, frontier=0, lastPaint=0, lastYield=0;
+    async function checkpoint(nodeStart) {
+      var now=Date.now();
+      frontier=Math.max(frontier,nodeStart-start);
+      if (now-lastPaint>=100) {
+        if (progress) progress({phase:'chunk',scanned:frontier,total:end-start});
+        lastPaint=now;
+      }
+      if (now-lastYield>=32) {
+        await new Promise(function (resolve) {setTimeout(resolve,0);});
+        lastYield=Date.now();
+      }
+    }
+    for (var p=start; p<end;) {
+      var chunkEnd=Math.min(end,p+chunkSize);
+      var part=await splitWordRange(doc,p,chunkEnd,app,null,checkpoint,snapshot);
+      for (var r=0;r<part.length;r++) runs.push(part[r]);
+      frontier=chunkEnd-start;
+      if (progress) progress({phase:'chunk',start:p,end:chunkEnd,scanned:frontier,total:end-start});
+      // 字体统一时扩大读取范围；高度混排时限制块大小，避免大块递归久占界面。
+      chunkSize=part.length<=2 ? Math.min(MAX_WORD_CHUNK,chunkSize*2) : part.length>64 ? Math.max(512,Math.floor(chunkSize/2)) : chunkSize;
+      p=chunkEnd;
+      await checkpoint(p);
+    }
+    var merged=mergeWordRuns(runs);
+    for (var i=0;i<merged.length;i++) {
+      if (snapshot) merged[i].sample=sampleText(fullText.slice(merged[i].start-start,merged[i].end-start));
+      else {
+        var whole=await call(doc,'Range',[merged[i].start,merged[i].end]);
+        merged[i].sample=sampleText(await g(whole,'Text'));
+      }
     }
     return merged;
   }
