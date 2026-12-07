@@ -6,6 +6,7 @@
   var ids = ['replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
+  document.getElementById('pluginVersion').textContent = window.FontAudit && window.FontAudit.VERSION ? 'v' + window.FontAudit.VERSION : '版本未知';
   var colors = [
     [7,'黄色','#ffff00'],[4,'鲜绿色','#00ff00'],[3,'青绿色','#00ffff'],[5,'粉红色','#ff00ff'],
     [6,'红色','#ff0000'],[2,'蓝色','#0000ff'],[12,'紫色','#800080'],[16,'浅灰色','#c0c0c0'],

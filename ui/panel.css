@@ -221,3 +221,5 @@ body.taskpane { padding: 14px; }
 .replacement-progress small { display: block; font-size: 10px; color: var(--muted); line-height: 1.8; }
 .replacement-progress.error .progress-dialog { border-color: #d8b7a3; }
 .replacement-progress.error .progress-heading { color: #9b533a; }
+
+.plugin-version { display: inline-block; vertical-align: middle; font: 10px Georgia, serif; letter-spacing: 0; font-weight: normal; color: var(--muted); white-space: nowrap; }

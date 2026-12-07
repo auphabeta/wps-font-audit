@@ -14,7 +14,7 @@ function panel(storage = new Map(), host = 'wps') {
   const uiClearTimeout=timer=>{if(timer && timer.fn)timer.active=false;else clearTimeout(timer);};
   let scans=0;
   const document={getElementById:id=>elements[id],body:{classList:{add(){},toggle(){}}}};
-  const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{
+  const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{VERSION:require("../package.json").version,
     async scan(){scans++;return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
     async highlightFont(name,options){calls.push({name,index:options.colorIndex});return {applied:1};},
     async replaceFont(source,target,options){options.onProgress({phase:'replace',percent:75,completed:1,total:2,elapsedMs:5000});options.onProgress({phase:'complete',percent:100,completed:1,total:1,elapsedMs:6000});calls.push({source,target});return {source,target,replaced:1,result:{host:'wps',documentName:'sample',totalCharacters:6,totalLocations:1,warnings:[],fonts:[{name:target,characters:6,occurrences:1,samples:['Test'],locations:[]}]}};},
@@ -28,6 +28,7 @@ function panel(storage = new Map(), host = 'wps') {
 test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
   const f=panel();
   assert.equal(f.elements.colorName.textContent,'黄色');
+  assert.equal(f.elements.pluginVersion.textContent,'v'+require('../package.json').version);
   assert.equal((f.elements.colorOptions.innerHTML.match(/class="color-swatch"/g)||[]).length,16);
   await f.elements.btnScan.events.click();
   f.choose('fontList','data-font','Arial');

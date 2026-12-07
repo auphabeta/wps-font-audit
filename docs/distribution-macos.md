@@ -14,7 +14,7 @@
 这是未经过 Apple 签名、公证的内部测试包。如系统或企业策略阻止运行，请交由发布者或管理员确认部署方式；不要关闭系统安全保护。若双击后仅打开编辑器，可在终端运行下列命令（将示例路径替换为实际解压目录）：
 
 ```sh
-/bin/zsh "/实际路径/wps-font-audit-0.2.6-macos/install.command"
+/bin/zsh "/实际路径/wps-font-audit-0.2.7-macos/install.command"
 ```
 
 ## 使用
