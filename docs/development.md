@@ -19,7 +19,7 @@ npm run install:local      # 更新已安装版本（重新复制当前代码）
 npm run uninstall:local    # 移除本插件注册，保留文件与备份
 ```
 
-Mac 安装目录：`~/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons/wps-font-audit_0.2.7`。
+Mac 安装目录：`~/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons/wps-font-audit_0.2.8`。
 
 配置与旧版本备份：同级 `.font-audit-backups` 目录。备份不会自动覆盖当前配置，避免影响之后安装的其他插件。
 
@@ -90,6 +90,6 @@ npm run publish
 
 ## 分享给其他 Mac 用户
 
-开发机执行 `npm run package:mac`，生成 `dist/wps-font-audit-0.2.7-macos.zip` 及 SHA-256 校验文件。分享包只包含插件运行文件、无需 Node 的安装/卸载脚本与中文说明，不包含 node_modules、测试数据或个人配置。
+开发机执行 `npm run package:mac`，生成 `dist/wps-font-audit-0.2.8-macos.zip` 及 SHA-256 校验文件。分享包只包含插件运行文件、无需 Node 的安装/卸载脚本与中文说明，不包含 node_modules、测试数据或个人配置。
 
 接收者：先安装并启动过 WPS，保存并完全退出 WPS，完整解压 ZIP 后双击 `install.command`，再打开 WPS 文字使用。卸载入口是 `uninstall.command`。参见 [Mac 分享包安装说明](docs/distribution-macos.md)。本包是未签名的内部测试分发包；Intel 与其他 WPS 发行版兼容性尚待验证，不适用于 Windows。

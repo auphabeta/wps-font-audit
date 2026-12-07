@@ -25,7 +25,7 @@ function OnAddInLoad(ribbon) {
   return true;
 }
 
-var FONT_AUDIT_VERSION = '0.2.7';
+var FONT_AUDIT_VERSION = '0.2.8';
 
 var FONT_AUDIT_PANE_KEY = 'font_audit_taskpane_id';
 
@@ -48,7 +48,7 @@ function OnOpenFontAuditPanel() {
     if (pane && storage && storage.getItem('font_audit_pane_revision') !== revision && typeof pane.Navigate === 'function') pane.Navigate(url);
     // 重复点击仅显示已有侧栏，保留扫描结果和当前位置。
     if (!pane) {
-      pane = app.CreateTaskPane(url, '字体审计 v' + FONT_AUDIT_VERSION);
+      pane = app.CreateTaskPane(url, '字体审计');
       if (!pane) throw new Error('WPS 未返回可用的任务窗格。');
       if (storage) storage.setItem(FONT_AUDIT_PANE_KEY, pane.ID);
       pane.DockPosition = 2; // msoCTPDockPositionRight

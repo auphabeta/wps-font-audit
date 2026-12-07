@@ -9,7 +9,7 @@ function setup(stale) {
   const pane = {ID:9, Visible:false};
   const app = {
     PluginStorage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},
-    CreateTaskPane(url,title) {created++; assert.equal(url,"http://127.0.0.1:3889/ui/panel.html#taskpane"); assert.equal(title,"字体审计 v"+require("../package.json").version); return pane;},
+    CreateTaskPane(url,title) {created++; assert.equal(url,"http://127.0.0.1:3889/ui/panel.html#taskpane"); assert.equal(title,"字体审计"); return pane;},
     GetTaskPane(id) {if (id===8) throw Error("deleted");return pane;},
     ShowDialog() {throw Error("must remain embedded");}
   };

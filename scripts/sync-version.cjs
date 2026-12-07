@@ -7,7 +7,7 @@ if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw Error('Invalid plugin v
 const rules = {
   'main.js': [/var FONT_AUDIT_VERSION = '[^']+';/, "var FONT_AUDIT_VERSION = '"+version+"';"],
   'js/font-audit-core.js': [/var VERSION = '[^']+';/, "var VERSION = '"+version+"';"],
-  'ribbon.xml': [/(<tab id="FontAuditTab" label=")字体审计(?: v[^"]+)?(")/, '$1字体审计 v'+version+'$2'],
+  'ribbon.xml': [/(<tab id="FontAuditTab" label=")字体审计(?: v[^"]+)?(")/, '$1字体审计$2'],
   'ui/panel.html': [/(id="pluginVersion" class="plugin-version">)[^<]*(<\/span>)/, '$1v'+version+'$2']
 };
 for (const [file,[pattern,replacement]] of Object.entries(rules)) {
