@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>字体审计工作台</title>
+  <link rel="stylesheet" href="./panel.css" />
+</head>
+<body>
+  <div class="topbar">
+  <header class="header">
+    <div class="brand"><span class="monogram" aria-hidden="true">Aa</span><div><span class="eyebrow">FONT INSPECTOR</span><h1>字体审计</h1></div></div>
+    <button id="btnScan" class="primary">扫描当前文件 <span aria-hidden="true">↻</span></button>
+  </header>
+  <div class="document-line"><span class="dot"></span><span id="documentName">打开文档，开始一次字体检查</span><span id="sumHost" class="host">未扫描</span></div>
+  </div>
+  <section class="summary" aria-label="扫描概览">
+    <div><strong id="sumFonts">—</strong><span>字体种类</span></div>
+    <div><strong id="sumChars">—</strong><span>扫描字符</span></div>
+    <div><strong id="sumLocations">—</strong><span>文本片段</span></div>
+  </section>
+  <div id="status" class="status" role="status" aria-live="polite">准备就绪，扫描文档开始检查。</div>
+  <main class="workspace">
+    <section class="font-section" aria-labelledby="listHeading">
+      <div class="section-heading"><h2 id="listHeading">文档字体</h2><span id="listCount">0 项</span></div>
+      <div class="filter-row"><input id="txtFilter" type="search" aria-label="搜索字体" placeholder="搜索字体名称…" /><select id="sortOrder" aria-label="字体排序"><option value="characters">字符数 ↓</option><option value="name">名称 A–Z</option><option value="occurrences">位置数 ↓</option></select></div>
+      <div id="fontList" class="font-list intro"><div class="empty"><span class="empty-mark" aria-hidden="true">Aa<span>字</span></span><strong>读懂文档的字体构成</strong><p>扫描当前文档，查看字体分布，<br>逐处定位每一个文本片段。</p><span class="empty-hint">从右上角「扫描」开始 ↗</span></div></div>
+      <button id="btnExport" class="text-button" disabled>导出全部字体 CSV ↗</button>
+    </section>
+    <section class="detail-section" aria-labelledby="detailHeading">
+      <div class="section-heading"><h2 id="detailHeading">字体详情</h2><span id="fontShare">—</span></div>
+      <div id="detailEmpty" class="detail-empty"><span class="detail-symbol" aria-hidden="true">⌘</span>选择字体，展开细节<br><small>预览字形 · 标记分布 · 定位片段</small></div>
+      <div id="detailContent" hidden>
+        <h3 id="selectedName"></h3><p id="selectedMeta" class="muted"></p>
+        <div class="specimen"><span class="specimen-label">字形预览 <span aria-hidden="true">Aa / 0123</span></span><div class="preview" id="fontPreview">字有来处 Aa 0123</div><span class="specimen-caption">以本机可用字体呈现</span></div>
+        <section class="font-replacement" aria-labelledby="replaceHeading">
+          <div class="section-heading"><h4 id="replaceHeading">替换字体</h4><span>文字正文</span></div>
+          <label for="targetFont">替换为</label>
+          <div class="replace-row"><select id="targetFont" aria-label="替换为" disabled><option value="">请选择文档中的字体</option></select><button id="btnReplace" disabled>替换此字体</button></div>
+          <small>目标字体来自当前文档扫描结果，不包含所选原字体。字号、粗体等格式保留。</small>
+          <div id="replaceConfirm" class="replace-confirm" hidden><p id="replaceSummary"></p><div><button id="btnReplaceConfirm" class="primary">确认替换</button><button id="btnReplaceCancel">取消</button></div></div>
+        </section>
+        <fieldset class="color-picker"><legend>标记颜色 <span id="colorName">黄色</span></legend><div id="colorOptions" class="color-options" role="group" aria-label="选择标记颜色"></div><small>选择颜色后，点击“标记全部位置”应用。</small></fieldset>
+        <div class="highlight-actions"><button id="btnHighlight" class="primary" disabled>标记全部位置</button><button id="btnClear">清除标记</button></div>
+        <button id="btnView" class="text-button" disabled>收起查看正文 ↗</button>
+        <details class="notice"><summary>标记与保存须知</summary><p>标记会修改文档高亮格式，请先清除再保存。标记期间勿编辑正文；若颜色未更新，点击正文刷新。</p></details>
+        <div class="locations-heading"><h4>匹配位置</h4><div class="navigation"><button id="btnPrev" aria-label="上一处" disabled>↑</button><span id="locationCounter">0 / 0</span><button id="btnNext" aria-label="下一处" disabled>↓</button></div></div>
+        <div id="locations" class="locations"></div><p id="locationNote" class="muted"></p>
+      </div>
+    </section>
+  </main>
+  <footer><details class="scope"><summary>扫描范围与恢复</summary><div><p>文字正文 · 表格可见工作表 · 演示文本框</p><button id="btnRestore">恢复遗留标记</button><button id="btnUndoReplace">撤销上次替换</button></div></details><span class="footer-signature">Aa / 字体审计</span></footer>
+  <script src="../js/font-audit-core.js"></script>
+  <script src="./panel.js"></script>
+</body>
+</html>

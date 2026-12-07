@@ -1,0 +1,75 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+function panel(storage = new Map(), host = 'wps') {
+  const elements = {};
+  for (const match of fs.readFileSync('ui/panel.html','utf8').matchAll(/\bid="([^"]+)"/g)) {
+    elements[match[1]] = {textContent:'',innerHTML:'',value:'',disabled:false,hidden:false,style:{},events:{},addEventListener(name,fn){this.events[name]=fn;}};
+  }
+  elements.sortOrder.value='characters';
+  const calls=[];
+  const document={getElementById:id=>elements[id],body:{classList:{add(){},toggle(){}}}};
+  const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{
+    async scan(){return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
+    async highlightFont(name,options){calls.push({name,index:options.colorIndex});return {applied:1};},
+    async replaceFont(source,target){calls.push({source,target});return {source,target,replaced:1};},
+    async undoFontReplacement(){calls.push({undo:true});return {restored:1};},
+    async clearHighlight(){return {cleared:1};}
+  }};
+  vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout,console});
+  const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(){return {getAttribute:key=>key===attribute?value:null};}}});
+  return {elements,storage,calls,choose};
+}
+test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
+  const f=panel();
+  assert.equal(f.elements.colorName.textContent,'黄色');
+  assert.equal((f.elements.colorOptions.innerHTML.match(/class="color-swatch"/g)||[]).length,16);
+  await f.elements.btnScan.events.click();
+  f.choose('fontList','data-font','Arial');
+  f.choose('colorOptions','data-color','5');
+  assert.equal(f.elements.colorName.textContent,'粉红色');
+  f.elements.btnHighlight.events.click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(f.calls,[{name:'Arial',index:5}]);
+  assert.match(f.elements.status.textContent,/粉红色/);
+  const reopened=panel(f.storage);
+  assert.equal(reopened.elements.colorName.textContent,'粉红色');
+});
+
+
+test('font replacement requires selection, target and explicit inline confirmation',async()=>{
+  const f=panel();assert.equal(f.elements.btnReplace.disabled,true);
+  await f.elements.btnScan.events.click();f.choose('fontList','data-font','Arial');
+  f.elements.targetFont.value='Arial';f.elements.targetFont.events.change();assert.equal(f.elements.btnReplace.disabled,true);
+  f.elements.targetFont.value='宋体';f.elements.targetFont.events.change();assert.equal(f.elements.btnReplace.disabled,false);
+  f.elements.btnReplace.events.click();assert.equal(f.elements.replaceConfirm.hidden,false);assert.match(f.elements.replaceSummary.textContent,/Arial.*宋体/);
+  assert.equal(f.calls.length,0);
+  f.elements.btnReplaceCancel.events.click();assert.equal(f.elements.replaceConfirm.hidden,true);
+  await f.elements.btnReplaceConfirm.events.click();assert.equal(f.calls.length,0);
+  f.elements.btnReplace.events.click();await f.elements.btnReplaceConfirm.events.click();
+  assert.deepEqual(f.calls,[{source:'Arial',target:'宋体'}]);assert.equal(f.elements.replaceConfirm.hidden,true);
+  assert.match(f.elements.status.textContent,/已将/);
+  await f.elements.btnUndoReplace.events.click();assert.deepEqual(f.calls[1],{undo:true});assert.match(f.elements.status.textContent,/已撤销/);
+});
+
+test('changing font or target cancels pending replacement; non-Word host disables replacement',async()=>{
+  const f=panel();await f.elements.btnScan.events.click();f.choose('fontList','data-font','Arial');
+  f.elements.targetFont.value='宋体';f.elements.targetFont.events.change();f.elements.btnReplace.events.click();
+  f.elements.targetFont.value='黑体';f.elements.targetFont.events.change();assert.equal(f.elements.replaceConfirm.hidden,true);
+  f.elements.btnReplace.events.click();f.choose('fontList','data-font','Arial');assert.equal(f.elements.replaceConfirm.hidden,true);
+  const ppt=panel(new Map(),'wpp');await ppt.elements.btnScan.events.click();ppt.choose('fontList','data-font','Arial');
+  ppt.elements.targetFont.value='宋体';ppt.elements.targetFont.events.change();assert.equal(ppt.elements.btnReplace.disabled,true);
+});
+
+
+test('replacement dropdown only includes other scanned document fonts',async()=>{
+  const f=panel();await f.elements.btnScan.events.click();f.choose('fontList','data-font','Arial');
+  assert.match(f.elements.targetFont.innerHTML,/<option value="宋体">宋体<\/option>/);
+  assert.doesNotMatch(f.elements.targetFont.innerHTML,/<option value="Arial"|黑体|Times New Roman/);
+  f.elements.targetFont.value='黑体';f.elements.targetFont.events.change();assert.equal(f.elements.btnReplace.disabled,true);
+  f.elements.targetFont.value='宋体';f.elements.targetFont.events.change();assert.equal(f.elements.btnReplace.disabled,false);
+  f.choose('fontList','data-font','宋体');assert.equal(f.elements.targetFont.value,'');
+  assert.doesNotMatch(f.elements.targetFont.innerHTML,/<option value="宋体"/);
+  assert.match(f.elements.targetFont.innerHTML,/<option value="Arial"/);
+});

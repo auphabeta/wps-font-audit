@@ -1,0 +1,922 @@
+/* WPS 字体审计：跨组件扫描与定位；桌面文字标记备份原格式并读回验证。 */
+
+(function (global) {
+  'use strict';
+
+  var VERSION = '0.2.0';
+  var CHUNK_SIZE = 200;
+  var MAX_EXCEL_CELLS = 20000;
+  var WORD_HIGHLIGHT_INDEX = 7; // WdColorIndex.wdYellow
+
+  var state = {
+    host: '',
+    runs: [],
+    scanResult: null,
+    highlights: [],
+    highlightMode: '',
+    selectedFont: '',
+    owner: null,
+    identity: '',
+    fingerprint: ''
+  };
+
+  function asPromise(value) {
+    return Promise.resolve(value);
+  }
+
+  async function g(obj, key) {
+    var target = await asPromise(obj);
+    if (!target) return null;
+    try {
+      return await asPromise(target[key]);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function call(obj, method, args) {
+    var target = await asPromise(obj);
+    if (!target || typeof target[method] !== 'function') return null;
+    try {
+      return await asPromise(target[method].apply(target, args || []));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getApp() {
+    var candidates = [];
+    candidates.push(global.Application);
+    if (global.wps) {
+      candidates.push(global.wps);
+      if (typeof global.wps.WpsApplication === 'function') {
+        try {
+          candidates.push(global.wps.WpsApplication());
+        } catch (e) {}
+      }
+    }
+    if (global.parent) {
+      candidates.push(global.parent.Application);
+      if (global.parent.wps) {
+        candidates.push(global.parent.wps);
+        if (typeof global.parent.wps.WpsApplication === 'function') {
+          try {
+            candidates.push(global.parent.wps.WpsApplication());
+          } catch (e) {}
+        }
+      }
+    }
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i]) return candidates[i];
+    }
+    throw new Error('未检测到 WPS 应用对象，请在 WPS 加载项面板中运行。');
+  }
+
+  async function detectHost(app) {
+    if (await g(app, 'ActiveDocument')) return 'wps';
+    if (await g(app, 'ActivePresentation')) return 'wpp';
+    if (await g(app, 'ActiveWorkbook')) return 'et';
+
+    // 部分版本属性访问较慢或受权限影响，用方法再做一次轻量探测。
+    if (await call(app, 'Range', ['A1'])) return 'et';
+    if (await g(app, 'ActivePresentation')) return 'wpp';
+    if (await g(app, 'ActiveDocument')) return 'wps';
+
+    throw new Error('未能识别当前 WPS 组件，请先打开文字、表格或演示文件。');
+  }
+
+  function normalizeFontName(name) {
+    if (name === null || name === undefined) return '';
+    var s = String(name).trim();
+    if (!s) return '';
+    if (s === '9999999' || s === '-9999999') return '';
+    if (s === 'wdUndefined' || s === 'undefined' || s === 'NaN') return '';
+    if (s === '混合' || s === '(混合)' || s === '（混合）') return '';
+    return s;
+  }
+
+  function visibleLength(text) {
+    if (text === null || text === undefined) return 0;
+    return String(text).replace(/[\r\n\u0007\u000b\u000c]/g, '').length;
+  }
+
+  function sampleText(text, max) {
+    if (text === null || text === undefined) return '';
+    var s = String(text)
+      .replace(/[\r\n\u0007\u000b\u000c]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    var limit = max || 40;
+    return s.length > limit ? s.slice(0, limit) + '…' : s;
+  }
+
+  function aggregateRuns(runs) {
+    var map = Object.create(null);
+    for (var i = 0; i < runs.length; i++) {
+      var run = runs[i];
+      var name = normalizeFontName(run.font) || '未识别';
+      if (!map[name]) {
+        map[name] = {
+          name: name,
+          characters: 0,
+          occurrences: 0,
+          components: [],
+          samples: [],
+          locations: []
+        };
+      }
+      var entry = map[name];
+      entry.characters += run.count || 0;
+      entry.occurrences += 1;
+
+      if (run.sample && entry.samples.length < 6) {
+        entry.samples.push(run.sample);
+      }
+      if (entry.locations.length < 2000) {
+        var loc = {
+          component: run.component,
+          sample: run.sample || ''
+        };
+        if (run.start !== undefined) {
+          loc.start = run.start;
+          loc.end = run.end;
+        }
+        if (run.sheet) loc.sheet = run.sheet;
+        if (run.address) loc.address = run.address;
+        if (run.slideIndex) loc.slideIndex = run.slideIndex;
+        if (run.shapeIndex) loc.shapeIndex = run.shapeIndex;
+        entry.locations.push(loc);
+      }
+      if (run.component && entry.components.indexOf(run.component) < 0) {
+        entry.components.push(run.component);
+      }
+    }
+
+    var fonts = [];
+    for (var key in map) {
+      if (Object.prototype.hasOwnProperty.call(map, key)) fonts.push(map[key]);
+    }
+    fonts.sort(function (a, b) {
+      return b.characters - a.characters || a.name.localeCompare(b.name);
+    });
+
+    var totalCharacters = 0;
+    for (var j = 0; j < fonts.length; j++) totalCharacters += fonts[j].characters;
+
+    return {
+      fonts: fonts,
+      totalCharacters: totalCharacters,
+      totalLocations: runs.length,
+      generatedAt: new Date().toLocaleString('zh-CN')
+    };
+  }
+
+  function mergeWordRuns(runs) {
+    var merged = [];
+    for (var i = 0; i < runs.length; i++) {
+      var run = runs[i];
+      var last = merged.length ? merged[merged.length - 1] : null;
+      if (last && last.font === run.font && last.end === run.start) {
+        last.end = run.end;
+        last.count += run.count;
+        if (!last.sample && run.sample) last.sample = run.sample;
+      } else {
+        merged.push({
+          component: 'wps',
+          font: run.font,
+          start: run.start,
+          end: run.end,
+          count: run.count,
+          sample: run.sample
+        });
+      }
+    }
+    return merged;
+  }
+
+  async function readFontNameSmart(fontObj, fallbackCell) {
+    var candidates = ['Name', 'NameAscii', 'NameFarEast', 'NameOther'];
+    for (var i = 0; i < candidates.length; i++) {
+      var value = await g(fontObj, candidates[i]);
+      var name = normalizeFontName(value);
+      if (name) return name;
+    }
+
+    // 表格模块的部分版本未在 Font 文档暴露 Name，尝试从带格式 HTML 中解析 font-family。
+    if (fallbackCell && typeof fallbackCell.GetHtmlData === 'function') {
+      var html = await call(fallbackCell, 'GetHtmlData', []);
+      var htmlText = '';
+      if (typeof html === 'string') htmlText = html;
+      else if (html && typeof html === 'object') htmlText = html.HTML || '';
+      var parsed = parseFontFamily(htmlText);
+      if (parsed) return parsed;
+    }
+    return '';
+  }
+
+  function parseFontFamily(html) {
+    if (!html) return '';
+    var match = html.match(/font-family\s*:\s*([^;\"'}]+)/i);
+    if (!match || !match[1]) return '';
+    return normalizeFontName(match[1].replace(/["']/g, '').split(',')[0]);
+  }
+
+  async function splitWordRange(doc, start, end, app, progress) {
+    if (end <= start) return [];
+
+    var range = await call(doc, 'Range', [start, end]);
+    if (!range) return [];
+    var fontObj = await g(range, 'Font');
+    var text = await g(range, 'Text');
+    var name = normalizeFontName(await g(fontObj, 'Name'));
+    var count = visibleLength(text);
+
+    if (progress) {
+      progress({
+        phase: 'split',
+        start: start,
+        end: end,
+        scanned: 0
+      });
+    }
+
+    var undefinedValue = null;
+    try {
+      undefinedValue =
+        app && app.Enum && app.Enum.WdConstants
+          ? app.Enum.WdConstants.wdUndefined
+          : null;
+    } catch (e) {
+      undefinedValue = null;
+    }
+
+    var isMixed =
+      !name ||
+      name === String(undefinedValue) ||
+      name === 'wdUndefined' ||
+      name === '混合' ||
+      name === '(混合)' || name === '9999999' || name === '-9999999';
+
+    if (!isMixed && count > 0) {
+      return [
+        {
+          component: 'wps',
+          font: name,
+          start: start,
+          end: end,
+          count: count,
+          sample: sampleText(text)
+        }
+      ];
+    }
+
+    if (end - start <= 1) {
+      if (count <= 0) return [];
+      return [
+        {
+          component: 'wps',
+          font: name || '未识别',
+          start: start,
+          end: end,
+          count: count,
+          sample: sampleText(text)
+        }
+      ];
+    }
+
+    var mid = Math.floor((start + end) / 2);
+    var left = await splitWordRange(doc, start, mid, app, progress);
+    var right = await splitWordRange(doc, mid, end, app, progress);
+    return left.concat(right);
+  }
+
+  async function scanWord(app, progress) {
+    var doc = await g(app, 'ActiveDocument');
+    if (!doc) throw new Error('未找到活动 WPS 文字文档。');
+
+    var content = await g(doc, 'Content');
+    if (!content) content = await call(doc, 'GetDocumentRange', []);
+    if (!content) throw new Error('无法读取当前文档正文范围。');
+
+    var start = Number(await g(content, 'Start'));
+    var end = Number(await g(content, 'End'));
+    if (!isFinite(start) || !isFinite(end)) {
+      start = 0;
+      var contentText = await g(content, 'Text');
+      end = contentText ? String(contentText).length : 0;
+    }
+
+    var runs = [];
+    for (var p = start; p < end; p += CHUNK_SIZE) {
+      var chunkEnd = Math.min(end, p + CHUNK_SIZE);
+      var part = await splitWordRange(doc, p, chunkEnd, app, progress);
+      runs = runs.concat(part);
+      if (progress) {
+        progress({
+          phase: 'chunk',
+          start: p,
+          end: chunkEnd,
+          scanned: chunkEnd - start,
+          total: end - start
+        });
+      }
+      await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
+    var merged = mergeWordRuns(runs);
+    for (var i = 0; i < merged.length; i++) {
+      var whole = await call(doc, 'Range', [merged[i].start, merged[i].end]);
+      merged[i].sample = sampleText(await g(whole, 'Text'));
+    }
+    return merged;
+  }
+
+  function columnLetter(index) {
+    var n = Number(index) || 1;
+    var s = '';
+    while (n > 0) {
+      var rem = (n - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  async function getSheetList(sheets) {
+    var list = [];
+    if (!sheets) return list;
+
+    var count = Number(await g(sheets, 'Count'));
+    if (!isFinite(count) || count <= 0) count = 0;
+
+    if (count > 0) {
+      for (var i = 1; i <= count; i++) {
+        var sheet = await call(sheets, 'Item', [i]);
+        if (sheet) list.push({ key: i, sheet: sheet });
+      }
+      return list;
+    }
+
+    // 兼容未暴露 Count 的版本，按顺序探测，设置上限避免死循环。
+    for (var j = 1; j <= 50; j++) {
+      var s = await call(sheets, 'Item', [j]);
+      if (!s) break;
+      list.push({ key: j, sheet: s });
+    }
+    return list;
+  }
+
+  async function getCellAddress(cell, sheetName, row, col) {
+    var address = await call(cell, 'Address', [false, false]);
+    if (typeof address !== 'string' || !address) address = await g(cell, 'Address');
+    if (typeof address !== 'string' || !address) address = columnLetter(col) + row;
+    if (sheetName && address.indexOf('!') < 0) address = sheetName + '!' + address;
+    return address;
+  }
+
+  async function scanExcel(app, progress) {
+    var wb = await g(app, 'ActiveWorkbook');
+    if (!wb) throw new Error('未找到活动 WPS 表格工作簿。');
+    var sheets = await g(wb, 'Sheets');
+    var sheetList = await getSheetList(sheets);
+    if (!sheetList.length) throw new Error('当前工作簿没有可扫描的工作表。');
+
+    var runs = [];
+    var scannedCells = 0;
+    for (var s = 0; s < sheetList.length; s++) {
+      var sheet = sheetList[s].sheet;
+      var visible = await g(sheet, 'Visible');
+      if (visible === false || visible === 0 || visible === 2) continue;
+
+      var sheetName = normalizeFontName(await g(sheet, 'Name')) || 'Sheet' + sheetList[s].key;
+      var used = await g(sheet, 'UsedRange');
+      if (!used) continue;
+
+      var r1 = Number(await g(used, 'Row'));
+      var r2 = Number(await g(used, 'RowEnd'));
+      var c1 = Number(await g(used, 'Column'));
+      var c2 = Number(await g(used, 'ColumnEnd'));
+      if (!r2) r2 = r1 + Number(await g(await g(used, 'Rows'), 'Count')) - 1;
+      if (!c2) c2 = c1 + Number(await g(await g(used, 'Columns'), 'Count')) - 1;
+      if (!isFinite(r1) || !isFinite(r2) || !isFinite(c1) || !isFinite(c2)) continue;
+      if (c2 < c1 || r2 < r1) continue;
+
+      var colCount = c2 - c1 + 1;
+      var cells = await g(used, 'Cells');
+      if (!cells) continue;
+
+      for (var r = r1; r <= r2; r++) {
+        for (var c = c1; c <= c2; c++) {
+          if (scannedCells >= MAX_EXCEL_CELLS) break;
+          var idx = (r - r1) * colCount + (c - c1) + 1;
+          var cell = await call(cells, 'Item', [idx]);
+          if (!cell) continue;
+
+          scannedCells++;
+          var text = await g(cell, 'Text');
+          if (!text || !visibleLength(text)) text = await g(cell, 'Value');
+          var count = visibleLength(text);
+          if (!count) continue;
+
+          var fontObj = await g(cell, 'Font');
+          var name = await readFontNameSmart(fontObj, cell);
+          var address = await getCellAddress(cell, sheetName, r, c);
+
+          runs.push({
+            component: 'et',
+            font: name || '未识别',
+            count: count,
+            sample: sampleText(text),
+            sheet: sheetName,
+            address: address,
+            kind: 'cell'
+          });
+        }
+      }
+
+      if (progress) {
+        progress({
+          phase: 'sheet',
+          sheet: sheetName,
+          scanned: scannedCells,
+          limit: MAX_EXCEL_CELLS
+        });
+      }
+      if (scannedCells >= MAX_EXCEL_CELLS) break;
+    }
+
+    if (scannedCells >= MAX_EXCEL_CELLS && progress) {
+      progress({ phase: 'limit', scanned: scannedCells, limit: MAX_EXCEL_CELLS });
+    }
+    return runs;
+  }
+
+  async function getCollectionCount(collection) {
+    var count = Number(await g(collection, 'Count'));
+    if (isFinite(count) && count > 0) return count;
+    return 0;
+  }
+
+  async function readTextRangeFontName(textRange) {
+    var fontObj = await g(textRange, 'Font');
+    var name = await readFontNameSmart(fontObj, null);
+    if (name) return name;
+
+    var parent = await g(textRange, 'Parent');
+    if (parent) {
+      var font2 = await g(parent, 'Font2');
+      if (font2) name = await readFontNameSmart(font2, null);
+    }
+    return name;
+  }
+
+  async function scanPpt(app, progress) {
+    var pres = await g(app, 'ActivePresentation');
+    if (!pres) throw new Error('未找到活动 WPS 演示文稿。');
+    var slides = await g(pres, 'Slides');
+    var slideCount = await getCollectionCount(slides);
+    if (!slideCount) throw new Error('当前演示文稿没有可扫描的幻灯片。');
+
+    var runs = [];
+    for (var i = 1; i <= slideCount; i++) {
+      var slide = await call(slides, 'Item', [i]);
+      if (!slide) continue;
+      var shapes = await g(slide, 'Shapes');
+      var shapeCount = await getCollectionCount(shapes);
+      for (var j = 1; j <= shapeCount; j++) {
+        var shape = await call(shapes, 'Item', [j]);
+        if (!shape) continue;
+
+        var hasText = await g(shape, 'HasTextFrame');
+        if (hasText === false) continue;
+
+        var textFrame = await g(shape, 'TextFrame');
+        if (!textFrame) textFrame = await g(shape, 'TextFrame2');
+        var textRange = await g(textFrame, 'TextRange');
+        if (!textRange) continue;
+
+        var text = await g(textRange, 'Text');
+        var count = visibleLength(text);
+        if (!count) continue;
+
+        var name = await readTextRangeFontName(textRange);
+        if (!name) {
+          var tf2 = await g(shape, 'TextFrame2');
+          var tr2 = await g(tf2, 'TextRange');
+          name = await readTextRangeFontName(tr2);
+        }
+
+        runs.push({
+          component: 'wpp',
+          font: name || '未识别',
+          count: count,
+          sample: sampleText(text),
+          slideIndex: i,
+          shapeIndex: j,
+          kind: 'shape'
+        });
+      }
+      if (progress) {
+        progress({ phase: 'slide', slide: i, totalSlides: slideCount });
+      }
+    }
+    return runs;
+  }
+
+  var RECOVERY_KEY = 'font-audit-recovery-v2';
+
+  async function documentInfo(app, host) {
+    var doc = await g(app, host === 'wps' ? 'ActiveDocument' : host === 'et' ? 'ActiveWorkbook' : 'ActivePresentation');
+    if (!doc) throw new Error('请先打开文件。');
+    var name = String(await g(doc, 'Name') || '未命名文件');
+    var identity = host + ':' + String(await g(doc, 'FullName') || name);
+    var text = host === 'wps' ? String(await g(await g(doc, 'Content'), 'Text') || '') : '';
+    var hash = 2166136261;
+    for (var i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return { doc: doc, name: name, identity: identity, fingerprint: text.length + ':' + (hash >>> 0) };
+  }
+
+  async function assertCurrent() {
+    if (!state.scanResult) throw new Error('请先扫描当前文件。');
+    var app = getApp();
+    var host = await detectHost(app);
+    var info = await documentInfo(app, host);
+    if (info.identity !== state.identity || info.fingerprint !== state.fingerprint) {
+      throw new Error('文件已切换或正文已编辑。请回到原文件清除标记，再重新扫描。');
+    }
+    return app;
+  }
+
+  function readRecoveries() {
+    try {
+      var saved = JSON.parse(global.localStorage.getItem(RECOVERY_KEY) || 'null');
+      return !saved ? [] : Array.isArray(saved.records) ? saved.records : [saved];
+    } catch (e) { throw new Error('无法读取标记恢复记录，请检查加载项存储权限。'); }
+  }
+
+  function readRecovery(identity) {
+    return readRecoveries().find(function (record) { return record.identity === identity; });
+  }
+
+  function saveRecovery() {
+    // 按文档保留恢复记录，更新当前文档时不能覆盖其他文件的备份。
+    var records = readRecoveries().filter(function (record) { return record.identity !== state.identity; });
+    if (state.highlights.length) records.push({
+      identity: state.identity, fingerprint: state.fingerprint, highlights: state.highlights
+    });
+    if (!records.length) global.localStorage.removeItem(RECOVERY_KEY);
+    else global.localStorage.setItem(RECOVERY_KEY, JSON.stringify({records: records}));
+  }
+
+  async function recover(app, host) {
+    var info = await documentInfo(app, host);
+    var pending = readRecovery(info.identity);
+    if (!pending || !pending.highlights || !pending.highlights.length) return;
+    if (pending.identity !== info.identity || pending.fingerprint !== info.fingerprint) {
+      throw new Error('有未恢复的标记。请打开原文件且保持正文未编辑，再点击“清除标记”。');
+    }
+    state.owner = info.doc;
+    state.identity = info.identity;
+    state.fingerprint = info.fingerprint;
+    state.highlights = pending.highlights;
+    await clearHighlight();
+  }
+
+  async function scan(options) {
+    var opts = options || {};
+    var app = getApp();
+    var host = await detectHost(app);
+    var current = await documentInfo(app, host);
+    // 切换文件或编辑正文后，旧位置只保留在恢复日志中，不阻塞只读扫描。
+    if (state.highlights.length && (state.identity !== current.identity || state.fingerprint !== current.fingerprint)) {
+      state.highlights = [];
+    }
+    var recoveryWarning = '';
+    try {
+      if (state.highlights.length) await clearHighlight();
+      await recover(app, host);
+    } catch (e) {
+      recoveryWarning = '扫描可继续；当前文件仍有待恢复标记。' + e.message;
+      state.highlights = [];
+    }
+    state.scanResult = null;
+    state.runs = [];
+    var info = await documentInfo(app, host);
+    var progress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+    var warnings = recoveryWarning ? [recoveryWarning] : [];
+    function report(p) {
+      if (p.phase === 'limit') warnings.push('工作表扫描达到 20000 个单元格上限，结果不完整。');
+      if (progress) progress(p);
+    }
+    var runs = host === 'wps' ? await scanWord(app, report) : host === 'et' ? await scanExcel(app, report) : await scanPpt(app, report);
+    var after = await documentInfo(app, host);
+    if (after.identity !== info.identity || after.fingerprint !== info.fingerprint) throw new Error('扫描期间文档发生变化，请重新扫描。');
+    state.host = host;
+    state.owner = info.doc;
+    state.identity = info.identity;
+    state.fingerprint = info.fingerprint;
+    state.runs = runs;
+    state.scanResult = aggregateRuns(runs);
+    state.selectedFont = '';
+    state.highlightMode = '';
+    return Object.assign({ host: host, documentName: info.name, warnings: warnings }, state.scanResult);
+  }
+
+  async function getSheetByName(wb, sheetName) {
+    var list = await getSheetList(await g(wb, 'Sheets'));
+    for (var i = 0; i < list.length; i++) if (String(await g(list[i].sheet, 'Name')) === sheetName) return list[i].sheet;
+    return null;
+  }
+
+  async function getExcelCell(sheet, address) {
+    return call(sheet, 'Range', [address.split('!').pop()]);
+  }
+
+  async function checkedWrite(doc, start, end, value) {
+    var range = await call(doc, 'Range', [start, end]);
+    if (!range) return false;
+    try { range.HighlightColorIndex = value; } catch (e) { return false; }
+    // 重新获取原生区域，避免把 JS 对象上的普通属性误当作宿主已生效。
+    var fresh = await call(doc, 'Range', [start, end]);
+    return fresh && Number(await g(fresh, 'HighlightColorIndex')) === value;
+  }
+
+  async function backupRange(doc, start, end, result) {
+    var range = await call(doc, 'Range', [start, end]);
+    var old = await g(range, 'HighlightColorIndex');
+    if (old === null || old === undefined || !isFinite(Number(old))) throw new Error('当前 WPS 不支持读取高亮颜色，未修改文档。');
+    old = Number(old);
+    if (old >= 0 && old <= 16) {
+      result.push({start: start, end: end, oldIndex: old});
+    } else if (end - start > 1) {
+      var mid = Math.floor((start + end) / 2);
+      await backupRange(doc, start, mid, result);
+      await backupRange(doc, mid, end, result);
+    } else throw new Error('无法备份原高亮色，未修改文档。');
+  }
+
+  async function highlightFont(fontName, options) {
+    var colorIndex = options && options.colorIndex !== undefined ? options.colorIndex : WORD_HIGHLIGHT_INDEX;
+    if (typeof colorIndex !== 'number' || !Number.isInteger(colorIndex) || colorIndex < 1 || colorIndex > 16) {
+      throw new Error('请选择 WPS 支持的标记颜色。');
+    }
+    await assertCurrent();
+    if (state.host !== 'wps') throw new Error('本版本仅对 WPS 文字提供经过验证的标记。表格和演示可使用定位。');
+    if (!state.highlights.length) await clearHighlight();
+    var targets = state.runs.filter(function (run) { return (normalizeFontName(run.font) || '未识别') === fontName; });
+    if (!targets.length) throw new Error('没有匹配位置，请重新扫描。');
+    // 本次写入单独备份，用于失败回滚；恢复日志只保存每个位置最初的颜色。
+    var previous = state.highlights.slice();
+    var backup = [], additions = [];
+    for (var i = 0; i < targets.length; i++) {
+      var target = targets[i];
+      await backupRange(state.owner, target.start, target.end, backup);
+      var gaps = [{start: target.start, end: target.end}];
+      previous.forEach(function (saved) {
+        var next = [];
+        gaps.forEach(function (gap) {
+          if (saved.end <= gap.start || saved.start >= gap.end) next.push(gap);
+          else {
+            if (gap.start < saved.start) next.push({start: gap.start, end: saved.start});
+            if (saved.end < gap.end) next.push({start: saved.end, end: gap.end});
+          }
+        });
+        gaps = next;
+      });
+      for (var gIndex = 0; gIndex < gaps.length; gIndex++) {
+        await backupRange(state.owner, gaps[gIndex].start, gaps[gIndex].end, additions);
+      }
+    }
+    state.highlights = previous.concat(additions);
+    try { saveRecovery(); } catch (e) { state.highlights = previous; throw new Error('无法保存恢复记录，未修改文档。'); }
+    var applied = 0;
+    try {
+      for (var j = 0; j < backup.length; j++) {
+        var item = backup[j];
+        if (!await checkedWrite(state.owner, item.start, item.end, colorIndex)) throw new Error('宿主未确认高亮生效');
+        applied++;
+        if (j % 40 === 0) await new Promise(function (resolve) { setTimeout(resolve, 0); });
+      }
+    } catch (e) {
+      var restored = true;
+      for (var k = backup.length - 1; k >= 0; k--) {
+        var original = backup[k];
+        if (!await checkedWrite(state.owner, original.start, original.end, original.oldIndex)) restored = false;
+      }
+      if (restored) {
+        state.highlights = previous;
+        saveRecovery();
+        throw new Error('标记未通过读回验证，本次修改已恢复，其他字体的标记已保留。');
+      }
+      throw new Error('标记未通过读回验证，部分位置未恢复。恢复记录已保留，请点击“清除标记”重试。');
+    }
+    await call(state.owner, 'Activate', []);
+    await call(getApp(), 'ScreenRefresh', []);
+    state.selectedFont = fontName;
+    state.highlightMode = '可恢复的文档高亮';
+    return {applied: targets.length, segments: applied, colorIndex: colorIndex, mode: state.highlightMode};
+  }
+
+  async function clearHighlight() {
+    if (!state.highlights.length) {
+      var app = getApp();
+      var info = await documentInfo(app, await detectHost(app));
+      var pending = readRecovery(info.identity);
+      if (pending && pending.highlights && pending.highlights.length) {
+        await recover(app, await detectHost(app));
+        return {cleared: pending.highlights.length};
+      }
+      return {cleared: 0};
+    }
+    // 使用扫描时的文档对象，避免恢复到另一个活动文档。
+    var text = String(await g(await g(state.owner, 'Content'), 'Text') || '');
+    var hash = 2166136261;
+    for (var c = 0; c < text.length; c++) hash = Math.imul(hash ^ text.charCodeAt(c), 16777619);
+    if (text.length + ':' + (hash >>> 0) !== state.fingerprint) throw new Error('原正文已编辑，不能安全恢复旧位置。请撤销正文编辑后再清除标记。');
+    var remaining = [], cleared = 0;
+    for (var i = state.highlights.length - 1; i >= 0; i--) {
+      var item = state.highlights[i];
+      if (await checkedWrite(state.owner, item.start, item.end, item.oldIndex)) cleared++;
+      else remaining.unshift(item);
+    }
+    state.highlights = remaining;
+    saveRecovery();
+    if (remaining.length) throw new Error('仍有 ' + remaining.length + ' 处未恢复。恢复记录已保留，请重试清除。');
+    await call(getApp(), 'ScreenRefresh', []);
+    state.selectedFont = '';
+    state.highlightMode = '';
+    return {cleared: cleared};
+  }
+
+  async function locate(location) {
+    var app = await assertCurrent();
+    if (!location) throw new Error('没有可定位的位置。');
+    var target;
+    if (location.component === 'wps') {
+      target = await call(state.owner, 'Range', [location.start, location.end]);
+    } else if (location.component === 'et') {
+      var sheet = await getSheetByName(state.owner, location.sheet);
+      if (sheet && typeof sheet.Activate === 'function') await asPromise(sheet.Activate());
+      target = sheet && await getExcelCell(sheet, location.address);
+    } else {
+      var slide = await call(await g(state.owner, 'Slides'), 'Item', [location.slideIndex]);
+      var view = await g(await g(app, 'ActiveWindow'), 'View');
+      if (view && typeof view.GotoSlide === 'function') await asPromise(view.GotoSlide(location.slideIndex));
+      target = await call(await g(slide, 'Shapes'), 'Item', [location.shapeIndex]);
+    }
+    if (!target || typeof target.Select !== 'function') throw new Error('当前 WPS 未提供定位接口。');
+    await asPromise(target.Select());
+    if (location.component === 'wps') {
+      var selection = await g(app, 'Selection');
+      var selected = await g(selection, 'Range');
+      if (!selected) selected = await g(await g(await g(state.owner, 'ActiveWindow'), 'Selection'), 'Range');
+      if (!selected || Number(await g(selected, 'Start')) !== location.start || Number(await g(selected, 'End')) !== location.end) {
+        throw new Error('未确认文档选区变化，请重新定位。');
+      }
+    }
+    await call(state.owner, 'Activate', []);
+    await call(app, 'ScreenRefresh', []);
+    return true;
+  }
+
+  var FONT_REPLACEMENT_KEY = 'font-audit-font-replacement-v1';
+  var FONT_NAME_PROPERTIES = ['Name', 'NameAscii', 'NameFarEast', 'NameOther', 'NameBi'];
+
+  function readReplacements() {
+    try { return JSON.parse(global.localStorage.getItem(FONT_REPLACEMENT_KEY) || '[]'); }
+    catch (e) { throw new Error('无法读取字体替换备份。'); }
+  }
+
+  function writeReplacement(identity, record) {
+    var records = readReplacements().filter(function (item) { return item.identity !== identity; });
+    if (record) records.push(record);
+    if (records.length) global.localStorage.setItem(FONT_REPLACEMENT_KEY, JSON.stringify(records));
+    else global.localStorage.removeItem(FONT_REPLACEMENT_KEY);
+  }
+
+  function validFontValue(value) {
+    return typeof value === 'string' && value.trim() && !/^(?:-?9999999|wdUndefined|混合|\(混合\))$/.test(value);
+  }
+
+  async function readFontNames(doc, start, end) {
+    var range = await call(doc, 'Range', [start, end]);
+    var font = await g(range, 'Font'), names = {};
+    for (var i = 0; i < FONT_NAME_PROPERTIES.length; i++) {
+      var key = FONT_NAME_PROPERTIES[i], value = await g(font, key);
+      if (value !== undefined && value !== null) names[key] = value;
+    }
+    return names;
+  }
+
+  async function backupFonts(doc, start, end, items) {
+    var names = await readFontNames(doc, start, end);
+    var mixed = Object.keys(names).some(function (key) { return !validFontValue(names[key]); });
+    if (mixed && end - start > 1) {
+      var mid = Math.floor((start + end) / 2);
+      await backupFonts(doc, start, mid, items);
+      await backupFonts(doc, mid, end, items);
+      return;
+    }
+    if (!validFontValue(names.Name) || mixed) throw new Error('无法完整备份字体名称，未替换。');
+    items.push({start: start, end: end, names: names});
+  }
+
+  async function writeFontNames(doc, item, names) {
+    try {
+      var font = await g(await call(doc, 'Range', [item.start, item.end]), 'Font');
+      // Name 可能连带更新中西文字体，随后分别写回各文种以保留原始设置。
+      for (var i = 0; i < FONT_NAME_PROPERTIES.length; i++) {
+        var key = FONT_NAME_PROPERTIES[i];
+        if (Object.prototype.hasOwnProperty.call(names, key)) font[key] = names[key];
+      }
+      var fresh = await readFontNames(doc, item.start, item.end);
+      return Object.keys(names).every(function (key) { return fresh[key] === names[key]; });
+    } catch (e) { return false; }
+  }
+
+  async function replacementInfo() {
+    var app = getApp(), host = await detectHost(app);
+    if (host !== 'wps') throw new Error('字体替换目前支持 WPS 文字正文。');
+    var info = await documentInfo(app, host);
+    return {app: app, info: info};
+  }
+
+  async function replaceFont(sourceName, targetName) {
+    if (typeof targetName !== 'string' || !targetName.trim() || targetName.trim().length > 128 || /[\x00-\x1f]/.test(targetName)) {
+      throw new Error('请输入有效的目标字体名称。');
+    }
+    targetName = targetName.trim();
+    if (sourceName === targetName) throw new Error('目标字体与原字体相同。');
+    await assertCurrent();
+    var context = await replacementInfo(), info = context.info;
+    var targets = state.runs.filter(function (run) { return normalizeFontName(run.font) === sourceName; });
+    if (!targets.length) throw new Error('没有匹配字体，请重新扫描。');
+    // 替换前确认字体没有在扫描后被手动修改。
+    for (var i = 0; i < targets.length; i++) {
+      var current = await readFontNames(info.doc, targets[i].start, targets[i].end);
+      if (normalizeFontName(current.Name) !== sourceName) throw new Error('字体已发生变化，请重新扫描后再替换。');
+    }
+    await clearHighlight();
+    var items = [];
+    for (var j = 0; j < targets.length; j++) await backupFonts(info.doc, targets[j].start, targets[j].end, items);
+    var record = {identity: info.identity, fingerprint: info.fingerprint, source: sourceName, target: targetName, items: items};
+    var previous = readReplacements().find(function (item) { return item.identity === info.identity; });
+    try { writeReplacement(info.identity, record); }
+    catch (e) { throw new Error('无法保存字体替换备份，未替换。'); }
+    var failed = false;
+    for (var k = 0; k < items.length; k++) {
+      var desired = {};
+      Object.keys(items[k].names).forEach(function (key) { desired[key] = targetName; });
+      if (!await writeFontNames(info.doc, items[k], desired)) { failed = true; break; }
+      if (k % 40 === 0) await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
+    state.scanResult = null;
+    state.runs = [];
+    if (failed) {
+      var restored = true;
+      for (var r = items.length - 1; r >= 0; r--) {
+        if (!await writeFontNames(info.doc, items[r], items[r].names)) restored = false;
+      }
+      if (restored) writeReplacement(info.identity, previous);
+      throw new Error(restored ? '字体替换未通过读回验证，已恢复原字体。请重新扫描。' : '部分字体未恢复，备份已保留，请点击“撤销上次替换”重试。');
+    }
+    await call(context.app, 'ScreenRefresh', []);
+    return {replaced: targets.length, source: sourceName, target: targetName};
+  }
+
+  async function undoFontReplacement() {
+    var context = await replacementInfo(), info = context.info;
+    var record = readReplacements().find(function (item) { return item.identity === info.identity; });
+    if (!record) throw new Error('当前文件没有可撤销的字体替换。');
+    if (record.fingerprint !== info.fingerprint) throw new Error('正文已编辑，不能按旧位置撤销。请先撤销正文编辑。');
+    // 允许完整目标字体、已经恢复的字体和失败后的部分写入；阻止覆盖用户后来设置的第三种字体。
+    for (var i = 0; i < record.items.length; i++) {
+      var item = record.items[i], names = await readFontNames(info.doc, item.start, item.end);
+      if (!Object.keys(item.names).every(function (key) { return names[key] === record.target || names[key] === item.names[key]; })) {
+        throw new Error('替换后字体已被手动修改，无法安全撤销。');
+      }
+    }
+    await clearHighlight();
+    var remaining = [];
+    for (var j = record.items.length - 1; j >= 0; j--) {
+      var entry = record.items[j];
+      if (!await writeFontNames(info.doc, entry, entry.names)) remaining.unshift(entry);
+    }
+    state.scanResult = null;
+    state.runs = [];
+    if (remaining.length) {
+      record.items = remaining; writeReplacement(info.identity, record);
+      throw new Error('仍有 ' + remaining.length + ' 处字体未恢复，备份已保留，可重试撤销。');
+    }
+    writeReplacement(info.identity, null);
+    await call(context.app, 'ScreenRefresh', []);
+    return {restored: record.items.length};
+  }
+
+  function getState() {
+    return {version: VERSION, host: state.host, selectedFont: state.selectedFont,
+      highlightMode: state.highlightMode, activeHighlights: state.highlights.length};
+  }
+
+  global.FontAudit = {VERSION: VERSION, scan: scan, highlightFont: highlightFont,
+    clearHighlight: clearHighlight, replaceFont: replaceFont, undoFontReplacement: undoFontReplacement, locate: locate, getState: getState};
+})(typeof window !== 'undefined' ? window : this);

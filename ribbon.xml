@@ -1,0 +1,11 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddInLoad">
+  <ribbon startFromScratch="false">
+    <tabs>
+      <tab id="FontAuditTab" label="字体审计">
+        <group id="FontAuditGroup" label="字体统计">
+          <button id="OpenFontAuditPanel" label="字体统计与高亮" onAction="OnOpenFontAuditPanel" size="large" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>
