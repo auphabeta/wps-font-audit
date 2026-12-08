@@ -3,7 +3,7 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   document.getElementById('pluginVersion').textContent = window.FontAudit && window.FontAudit.VERSION ? 'v' + window.FontAudit.VERSION : '版本未知';
@@ -19,7 +19,11 @@
     if (colors.some(function (color) {return color[0] === savedColor;})) colorIndex = savedColor;
   } catch (e) {}
   function colorLabel() {return colors.find(function (color) {return color[0] === colorIndex;})[1];}
+  var lastColorKey = '';
   function renderColors() {
+    var key = colorIndex + ':' + state.busy;
+    if (key === lastColorKey) return;
+    lastColorKey = key;
     els.colorName.textContent = colorLabel();
     els.colorOptions.innerHTML = colors.map(function (color) {
       return '<button type="button" class="color-swatch" data-color="' + color[0] + '" style="--swatch:' + color[2] + '" aria-label="' + color[1] + '" title="' + color[1] + '" aria-pressed="' + (colorIndex === color[0]) + '"' + (state.busy ? ' disabled' : '') + '></button>';
@@ -41,6 +45,9 @@
     els.btnHighlight.title = state.result && state.result.host !== 'wps' ? '表格与演示标记尚未经过实机验证，请使用定位' : '备份原高亮色后使用所选颜色标记，并验证宿主颜色';
     els.btnReplace.disabled = state.busy || !font || state.result.host !== 'wps' || !els.targetFont.value.trim() || !state.result.fonts.some(function (item) {return item.name === els.targetFont.value && item.name !== state.selected;});
     els.targetFont.disabled = state.busy || !font || state.result.host !== 'wps' || !state.result.fonts.some(function (item) {return item.name !== state.selected;});
+    els.targetFontTrigger.disabled = els.targetFont.disabled;
+    if (els.targetFontTrigger.disabled) closeTargetMenu();
+    syncTargetPicker();
     els.btnReplaceConfirm.disabled = state.busy;
     els.btnReplaceCancel.disabled = state.busy;
     els.btnUndoReplace.disabled = state.busy;
@@ -76,6 +83,24 @@
   function locationLabel(loc) {
     return loc.component === 'wps' ? '正文 · 字符 ' + loc.start + '–' + loc.end : loc.component === 'et' ? loc.address : '第 ' + loc.slideIndex + ' 页 · 文本框 ' + loc.shapeIndex;
   }
+  var previewTimer = null;
+  function closeTargetMenu() {
+    els.targetFontMenu.hidden = true;
+    if (typeof els.targetFontTrigger.setAttribute === 'function') els.targetFontTrigger.setAttribute('aria-expanded', 'false');
+  }
+  function syncTargetPicker() {
+    var fonts = state.result ? state.result.fonts.filter(function (font) {return font.name !== state.selected;}) : [];
+    var value = els.targetFont.value;
+    var prompt = fonts.length ? '请选择文档中的字体' : '没有其他可替换的字体';
+    els.targetFontTrigger.textContent = value || prompt;
+    if (els.targetFontTrigger.classList) els.targetFontTrigger.classList.toggle('placeholder', !value);
+    if (typeof els.targetFontMenu.querySelectorAll === 'function') {
+      var options = els.targetFontMenu.querySelectorAll('[data-target-font]');
+      for (var i = 0; i < options.length; i++) {
+        options[i].setAttribute('aria-selected', String(options[i].getAttribute('data-target-font') === value));
+      }
+    }
+  }
   function renderTargetOptions() {
     var previous = els.targetFont.value;
     var fonts = state.result ? state.result.fonts.filter(function (font) {return font.name !== state.selected;}) : [];
@@ -84,6 +109,29 @@
       return '<option value="' + escapeHtml(font.name) + '">' + escapeHtml(font.name) + '</option>';
     }).join('');
     els.targetFont.value = fonts.some(function (font) {return font.name === previous;}) ? previous : '';
+    els.targetFontMenu.innerHTML = fonts.map(function (font) {
+      return '<button type="button" class="picker-option" role="option" data-target-font="' + escapeHtml(font.name) + '" aria-selected="' + (font.name === els.targetFont.value) + '">' + escapeHtml(font.name) + '</button>';
+    }).join('');
+    closeTargetMenu();
+    syncTargetPicker();
+  }
+  function updateListSelection() {
+    if (typeof els.fontList.querySelectorAll !== 'function') { renderList(); return; }
+    var items = els.fontList.querySelectorAll('[data-font]');
+    for (var i = 0; i < items.length; i++) {
+      var active = items[i].getAttribute('data-font') === state.selected;
+      items[i].classList.toggle('selected', active);
+      items[i].setAttribute('aria-pressed', String(active));
+    }
+  }
+  function scheduleFontPreview(fontName) {
+    if (previewTimer !== null) clearTimeout(previewTimer);
+    els.fontPreview.style.fontFamily = '"PingFang SC", sans-serif';
+    var target = '"' + fontName.replace(/["\\]/g, '') + '", "PingFang SC", sans-serif';
+    previewTimer = setTimeout(function () {
+      previewTimer = null;
+      if (state.selected === fontName) els.fontPreview.style.fontFamily = target;
+    }, 0);
   }
   function renderDetail() {
     renderTargetOptions();
@@ -94,7 +142,7 @@
     els.selectedName.textContent = font.name;
     els.selectedMeta.textContent = number(font.characters) + ' 个字符 · ' + number(font.occurrences) + ' 处连续片段';
     els.fontShare.textContent = (font.characters / state.result.totalCharacters * 100).toFixed(1) + '% 占比';
-    els.fontPreview.style.fontFamily = '"' + font.name.replace(/["\\]/g, '') + '", "PingFang SC", sans-serif';
+    scheduleFontPreview(font.name);
     els.locationCounter.textContent = (state.position + 1) + ' / ' + font.locations.length;
     // 一次展示 50 处，导航可访问全部已记录位置。
     var pageStart = Math.max(0, Math.floor(Math.max(0, state.position) / 50) * 50);
@@ -188,7 +236,7 @@
     if (!button || state.busy) return;
     els.replaceConfirm.hidden = true;
     state.selected = button.getAttribute('data-font'); state.position = -1;
-    renderList(); renderDetail();
+    updateListSelection(); renderDetail();
     status('已选择 ' + state.selected + ' · 可逐处定位，或标记全部位置。');
   });
   els.locations.addEventListener('click',function (event) {var button = event.target.closest('[data-location]'); if (button) navigate(Number(button.getAttribute('data-location')));});
@@ -207,12 +255,36 @@
     var info = await window.FontAudit.highlightFont(state.selected, {colorIndex: colorIndex});
     status('已使用' + colorLabel() + '读回验证 ' + info.applied + ' 处标记。查看后请清除标记，再保存文档。','success');
   });});
-  els.targetFont.addEventListener('change', function () {els.replaceConfirm.hidden = true; controls();});
+  els.targetFont.addEventListener('change', function () {els.replaceConfirm.hidden = true; closeTargetMenu(); controls();});
+  els.targetFontTrigger.addEventListener('click', function () {
+    if (state.busy || els.targetFontTrigger.disabled) return;
+    var opening = els.targetFontMenu.hidden;
+    els.targetFontMenu.hidden = !opening;
+    if (typeof els.targetFontTrigger.setAttribute === 'function') els.targetFontTrigger.setAttribute('aria-expanded', String(opening));
+  });
+  els.targetFontMenu.addEventListener('click', function (event) {
+    var option = event.target.closest('[data-target-font]');
+    if (!option || state.busy) return;
+    els.targetFont.value = option.getAttribute('data-target-font');
+    els.replaceConfirm.hidden = true;
+    closeTargetMenu();
+    controls();
+  });
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('click', function (event) {
+      if (els.targetFontMenu.hidden) return;
+      if (event.target && typeof event.target.closest === 'function' && event.target.closest('.font-picker')) return;
+      closeTargetMenu();
+    });
+  }
   els.btnReplace.addEventListener('click', function () {
     var font = selected();
     if (state.busy || !font || els.btnReplace.disabled) return;
+    closeTargetMenu();
     els.replaceSummary.textContent = '将正文中“' + font.name + '”的 ' + number(font.occurrences) + ' 处片段（' + number(font.characters) + ' 字符）替换为“' + els.targetFont.value.trim() + '”。现有标记会先清除，替换可能影响排版。';
     els.replaceConfirm.hidden = false;
+    if (typeof els.replaceConfirm.scrollIntoView === 'function') els.replaceConfirm.scrollIntoView({block: 'nearest'});
+    if (typeof els.btnReplaceConfirm.focus === 'function') els.btnReplaceConfirm.focus();
   });
   els.btnReplaceCancel.addEventListener('click', function () {els.replaceConfirm.hidden = true;});
   var dismissProgressTimer = null;
@@ -225,6 +297,7 @@
   }
   els.btnDismissProgress.addEventListener('click', function () {if (!state.busy) hideProgress();});
   window.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !els.targetFontMenu.hidden) { closeTargetMenu(); return; }
     if (els.replaceProgress.hidden) return;
     if (event.key === 'Escape' && !state.busy) {event.preventDefault(); hideProgress();}
     if (event.key === 'Tab') {

@@ -91,3 +91,18 @@ test('failed replacement keeps its popup until dismissed',async()=>{
   assert.equal(f.elements.btnDismissProgress.hidden,false);assert.match(f.elements.replaceProgressDetail.textContent,/写入失败/);
   f.elements.btnDismissProgress.events.click();assert.equal(f.elements.replaceProgress.hidden,true);
 });
+
+test('in-page target font picker avoids native select popup and enables replacement immediately',async()=>{
+  const f=panel();await f.elements.btnScan.events.click();f.choose('fontList','data-font','Arial');
+  assert.equal(f.elements.targetFontTrigger.disabled,false);
+  assert.equal(f.elements.targetFontMenu.hidden,true);
+  f.elements.targetFontTrigger.events.click();
+  assert.equal(f.elements.targetFontMenu.hidden,false);
+  assert.match(f.elements.targetFontMenu.innerHTML,/data-target-font="宋体"/);
+  assert.doesNotMatch(f.elements.targetFontMenu.innerHTML,/data-target-font="Arial"/);
+  f.choose('targetFontMenu','data-target-font','宋体');
+  assert.equal(f.elements.targetFontMenu.hidden,true);
+  assert.equal(f.elements.targetFont.value,'宋体');
+  assert.equal(f.elements.targetFontTrigger.textContent,'宋体');
+  assert.equal(f.elements.btnReplace.disabled,false);
+});

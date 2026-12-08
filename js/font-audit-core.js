@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.8';
+  var VERSION = '0.2.9';
   var CHUNK_SIZE = 4096;
   var MAX_WORD_CHUNK = 32768;
   var MAX_EXCEL_CELLS = 20000;

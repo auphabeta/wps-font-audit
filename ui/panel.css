@@ -157,8 +157,6 @@ body.is-busy .font-item, body.is-busy .location { pointer-events: none; opacity:
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-thumb { background: #cbd5c5; border-radius: 5px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes reveal { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-#detailContent { animation: reveal .2s ease-out; }
 @media (max-width: 640px) {
   body { padding: 14px; }
   .topbar { margin: -14px -14px 12px; padding: 14px 14px 11px; }
@@ -200,8 +198,15 @@ body.taskpane { padding: 14px; }
 .font-replacement h4 { margin: 0; font-size: 12px; }
 .font-replacement label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 6px; }
 .replace-row { display: flex; align-items: stretch; gap: 7px; }
-.replace-row select { min-width: 0; flex: 1; width: 100%; padding: 8px; border: 1px solid #d2ddd0; border-radius: 6px; background: white; color: var(--ink); font: inherit; }
-.replace-row button { flex-shrink: 0; font-size: 10px; padding: 7px 9px; }
+.font-picker { position: relative; min-width: 0; flex: 1; }
+.picker-trigger { position: relative; display: block; width: 100%; height: 100%; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px 26px 8px 9px; border: 1px solid #d2ddd0; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
+.picker-trigger::after { content: '▾'; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 10px; pointer-events: none; }
+.picker-trigger.placeholder { color: var(--muted); }
+.picker-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 180px; overflow: auto; padding: 4px; background: #fff; border: 1px solid #c5d4c3; border-radius: 8px; box-shadow: 0 8px 22px #173e2e24; }
+.picker-option { display: block; width: 100%; text-align: left; padding: 7px 9px; margin: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-option:hover:not(:disabled) { background: var(--accent-soft); }
+.picker-option[aria-selected="true"] { background: #e8f0e3; color: var(--accent); font-weight: 600; }
+.replace-row > button { flex-shrink: 0; font-size: 10px; padding: 7px 9px; }
 .font-replacement small { display: block; color: var(--muted); font-size: 9px; line-height: 1.8; margin-top: 8px; }
 .replace-confirm { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .replace-confirm p { margin: 0 0 9px; font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; }

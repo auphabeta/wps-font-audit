@@ -9,7 +9,7 @@
 <body>
   <div class="topbar">
   <header class="header">
-    <div class="brand"><span class="monogram" aria-hidden="true">Aa</span><div><span class="eyebrow">FONT INSPECTOR</span><h1>字体审计 <span id="pluginVersion" class="plugin-version">v0.2.8</span></h1></div></div>
+    <div class="brand"><span class="monogram" aria-hidden="true">Aa</span><div><span class="eyebrow">FONT INSPECTOR</span><h1>字体审计 <span id="pluginVersion" class="plugin-version">v0.2.9</span></h1></div></div>
     <button id="btnScan" class="primary">扫描当前文件 <span aria-hidden="true">↻</span></button>
   </header>
   <div class="document-line"><span class="dot"></span><span id="documentName">打开文档，开始一次字体检查</span><span id="sumHost" class="host">未扫描</span></div>
@@ -45,10 +45,17 @@
         <div class="specimen"><span class="specimen-label">字形预览 <span aria-hidden="true">Aa / 0123</span></span><div class="preview" id="fontPreview">字有来处 Aa 0123</div><span class="specimen-caption">以本机可用字体呈现</span></div>
         <section class="font-replacement" aria-labelledby="replaceHeading">
           <div class="section-heading"><h4 id="replaceHeading">替换字体</h4><span>文字正文</span></div>
-          <label for="targetFont">替换为</label>
-          <div class="replace-row"><select id="targetFont" aria-label="替换为" disabled><option value="">请选择文档中的字体</option></select><button id="btnReplace" disabled>替换此字体</button></div>
+          <label for="targetFontTrigger">替换为</label>
+          <div class="replace-row">
+            <div class="font-picker">
+              <select id="targetFont" aria-label="替换为" hidden disabled><option value="">请选择文档中的字体</option></select>
+              <button id="targetFontTrigger" type="button" class="picker-trigger" aria-haspopup="listbox" aria-expanded="false" disabled>请选择文档中的字体</button>
+              <div id="targetFontMenu" class="picker-menu" role="listbox" aria-label="替换为" hidden></div>
+            </div>
+            <button id="btnReplace" type="button" disabled>替换此字体</button>
+          </div>
           <small>目标字体来自当前文档扫描结果，不包含所选原字体。字号、粗体等格式保留。</small>
-          <div id="replaceConfirm" class="replace-confirm" hidden><p id="replaceSummary"></p><div><button id="btnReplaceConfirm" class="primary">确认替换</button><button id="btnReplaceCancel">取消</button></div></div>
+          <div id="replaceConfirm" class="replace-confirm" hidden><p id="replaceSummary"></p><div><button id="btnReplaceConfirm" type="button" class="primary">确认替换</button><button id="btnReplaceCancel" type="button">取消</button></div></div>
         </section>
         <fieldset class="color-picker"><legend>标记颜色 <span id="colorName">黄色</span></legend><div id="colorOptions" class="color-options" role="group" aria-label="选择标记颜色"></div><small>选择颜色后，点击“标记全部位置”应用。</small></fieldset>
         <div class="highlight-actions"><button id="btnHighlight" class="primary" disabled>标记全部位置</button><button id="btnClear">清除标记</button></div>

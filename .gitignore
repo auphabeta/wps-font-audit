@@ -6,3 +6,4 @@ dist/
 !.env.example
 *.log
 .font-*-preview.html
+docs/**/*.docx
