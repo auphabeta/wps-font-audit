@@ -643,7 +643,16 @@ body.is-busy .font-item, body.is-busy .location { pointer-events: none; opacity:
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 5px; }
 
-/* 宽屏 */
+/* 380px WPS 任务窗格基础微调 */
+body.taskpane { padding: 12px; }
+.taskpane .topbar { margin: -12px -12px 10px; padding: 10px 12px 8px; }
+.taskpane .monogram { width: 28px; height: 28px; font-size: 15px; }
+.taskpane h1 { font-size: 16px; }
+.taskpane .header .primary { padding: 5px 10px; }
+.taskpane .font-list { max-height: 220px; overflow: auto; }
+.taskpane .font-list.intro { max-height: none; }
+
+/* 宽屏（放在 .taskpane 之后，避免 max-height: 220px 与 overflow: visible 冲突导致列表溢出重叠） */
 @media (min-width: 641px) {
   .font-list, .taskpane .font-list { max-height: none; overflow: visible; }
   .category-sidebar { max-height: calc(100vh - 24px); overflow: auto; }
@@ -656,15 +665,6 @@ body.is-busy .font-item, body.is-busy .location { pointer-events: none; opacity:
   .workspace { display: block; }
   .detail-section { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
 }
-
-/* 380px WPS 任务窗格及窄屏：横向分类条 + 直达工作区（不再强制两步钻取） */
-body.taskpane { padding: 12px; }
-.taskpane .topbar { margin: -12px -12px 10px; padding: 10px 12px 8px; }
-.taskpane .monogram { width: 28px; height: 28px; font-size: 15px; }
-.taskpane h1 { font-size: 16px; }
-.taskpane .header .primary { padding: 5px 10px; }
-.taskpane .font-list { max-height: 220px; }
-.taskpane .font-list.intro { max-height: none; }
 
 @media (max-width: 640px) {
   body { padding: 12px; }

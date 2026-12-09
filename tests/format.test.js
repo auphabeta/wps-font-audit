@@ -55,3 +55,20 @@ test('cancelled format scan retains only complete phases and guards subsequent l
 test('requiring the font snapshot rejects scans without a matching prior document scan',async()=>{
  const f=fixture();await assert.rejects(f.api.scan({size:true},null,{requireFontSnapshot:true}),e=>e.code==='DOCUMENT_CHANGED');
 });
+
+test('hidden text audit skips visible text and reports only actually hidden or unreadable ranges',async()=>{
+ const f=fixture();
+ const hiddenFlags=[0,0,-1,-1];
+ f.doc.Range=(a,b)=>({Start:a,End:b,Text:'ABCD'.slice(a,b),Font:{Hidden:hiddenFlags.slice(a,b).every(x=>x===hiddenFlags[a])?hiddenFlags[a]:9999999}});
+ const result=await f.api.scan({hidden:true});
+ const item=result.items.find(x=>x.key==='hidden');
+ assert.equal(item.rows.length,1);
+ assert.equal(item.rows[0].value,'隐藏: 是');
+ assert.equal(item.rows[0].locations[0].start,2);
+ assert.equal(item.rows[0].locations[0].end,4);
+
+ const visibleOnly=fixture();
+ visibleOnly.doc.Range=(a,b)=>({Start:a,End:b,Text:'ABCD'.slice(a,b),Font:{Hidden:0}});
+ const clean=await visibleOnly.api.scan({hidden:true});
+ assert.equal(clean.items.find(x=>x.key==='hidden').rows.length,0);
+});

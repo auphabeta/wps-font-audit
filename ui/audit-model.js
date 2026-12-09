@@ -19,7 +19,7 @@
     if(key==='size'&&v.Size!=null&&Number.isFinite(Number(v.Size))&&v.Size>0&&v.Size<200)return size(v.Size);
     if(key==='margins')return [['TopMargin','上'],['BottomMargin','下'],['LeftMargin','左'],['RightMargin','右']].map(function(p){return p[1]+' '+(v[p[0]]==null||!Number.isFinite(Number(v[p[0]]))||Math.abs(Number(v[p[0]]))===9999999?'无法读取':cm(v[p[0]]));}).join(' · ');
     if(key==='paper'&&v.PageWidth!=null&&v.PageHeight!=null)return cm(v.PageWidth)+' × '+cm(v.PageHeight)+' · '+(Number(v.Orientation)===0?'纵向':Number(v.Orientation)===1?'横向':'方向未知');
-    if(key==='color'&&v.Color!=null&&v.Color>=0&&v.Color<=16777215){var n=Number(v.Color);return '#'+[n&255,(n>>8)&255,(n>>16)&255].map(function(x){return x.toString(16).padStart(2,'0');}).join('').toUpperCase();}
+    if(key==='color'&&v.Color!==null&&v.Color!==undefined&&v.Color!==''){var n=Number(v.Color);if(Number.isFinite(n)){if(n===-16777216)return '自动（默认黑色）';if(n>=0&&n<=16777215)return '#'+[n&255,(n>>8)&255,(n>>16)&255].map(function(x){return x.toString(16).padStart(2,'0');}).join('').toUpperCase();if(n<0&&Math.abs(n)!==9999999)return '主题色（'+n+'）';}}
     return row.value;
   }
   function parseRules(input){

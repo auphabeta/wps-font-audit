@@ -10,6 +10,9 @@ test('human units preserve exact raw data and handle colour encoding',()=>{
  assert.equal(model.pretty('size',{values:{Size:12}}),'小四（12 磅）');
  assert.match(model.pretty('margins',{values:{TopMargin:72,BottomMargin:72,LeftMargin:72,RightMargin:72}}),/上 2.54 厘米/);
  assert.equal(model.pretty('color',{values:{Color:255}}),'#FF0000');
+ assert.equal(model.pretty('color',{values:{Color:-16777216}}),'自动（默认黑色）');
+ assert.equal(model.pretty('color',{values:{Color:-603914241}}),'主题色（-603914241）');
+ assert.equal(model.pretty('color',{value:'颜色值: 无法读取',values:{Color:''}}),'颜色值: 无法读取');
 });
 test('manual rules support allowed alternatives, tolerances and unknown properties',()=>{
  const r=model.parseRules({mode:'rules',fonts:'宋体，黑体',sizes:'12, 16',alignment:'3',lineRule:'4',lineValue:'28',TopMargin:'2.54'});

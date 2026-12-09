@@ -1017,11 +1017,15 @@
     paper:['纸张尺寸与方向',['PageWidth','PageHeight','Orientation']], margins:['页边距',['TopMargin','BottomMargin','LeftMargin','RightMargin']], sections:['分节设置',['SectionStart']]
   };
   var fieldLabels = {Value:'值',text:'内容',detail:'对象信息',linked:'链接前节',PAGE:'PAGE 页码字段数',RestartNumberingAtSection:'每节重新编号',StartingNumber:'起始编号',Size:'字号（磅）',Color:'颜色值',Bold:'粗体',Italic:'斜体',Underline:'下划线',Spacing:'间距（磅）',Hidden:'隐藏',Alignment:'对齐',LineSpacingRule:'行距类型',LineSpacing:'行距（磅）',SpaceBefore:'段前（磅）',SpaceAfter:'段后（磅）',FirstLineIndent:'首行（磅；负数为悬挂）',LeftIndent:'左缩进（磅）',RightIndent:'右缩进（磅）',PageWidth:'宽（磅）',PageHeight:'高（磅）',Orientation:'方向',TopMargin:'上（磅）',BottomMargin:'下（磅）',LeftMargin:'左（磅）',RightMargin:'右（磅）',SectionStart:'分节类型'};
+  function isTriFalse(value) {
+    return value === false || value === 0 || value === '0' || value === 'false';
+  }
   function auditValue(key,value) {
     if (value === null || value === undefined || Math.abs(Number(value)) === 9999999) return '无法读取';
-    var maps = {Alignment:{0:'左对齐',1:'居中',2:'右对齐',3:'两端对齐',4:'分散对齐'},LineSpacingRule:{0:'单倍',1:'1.5 倍',2:'双倍',3:'最小值',4:'固定值',5:'多倍'},Orientation:{0:'纵向',1:'横向'},Bold:{0:'否','-1':'是'},Italic:{0:'否','-1':'是'},Hidden:{0:'否','-1':'是'}};
-    if(value==='')return '（空）';
-    return maps[key] && maps[key][value] !== undefined ? maps[key][value] : String(value);
+    if (value === '') return key === 'text' || key === 'Value' || key === 'detail' ? '（空）' : '无法读取';
+    var maps = {Alignment:{0:'左对齐',1:'居中',2:'右对齐',3:'两端对齐',4:'分散对齐'},LineSpacingRule:{0:'单倍',1:'1.5 倍',2:'双倍',3:'最小值',4:'固定值',5:'多倍'},Orientation:{0:'纵向',1:'横向'},Bold:{0:'否','-1':'是',1:'是','false':'否','true':'是'},Italic:{0:'否','-1':'是',1:'是','false':'否','true':'是'},Hidden:{0:'否','-1':'是',1:'是','false':'否','true':'是'}};
+    var lookup = String(value);
+    return maps[key] && maps[key][lookup] !== undefined ? maps[key][lookup] : String(value);
   }
   function auditPosition(value){return value==null?NaN:Number(value);}
   async function scanFormats(config, progress, options) {
@@ -1055,7 +1059,7 @@
         for(var j=0;j<props.length;j++){var value=await g(font,props[j]);if(Math.abs(Number(value))===9999999)split=true;}
       }
       if(split&&b-a>1){var mid=Math.floor((a+b)/2);await characters(a,mid);await characters(mid,b);return;}
-      for(var i=0;i<charKeys.length;i++)await add(charKeys[i],font,{start:a,end:b},'正文字符 '+a+'–'+b,auditFields[charKeys[i]][1]);
+      for(var i=0;i<charKeys.length;i++){var ck=charKeys[i];if(ck==='hidden'&&isTriFalse(await g(font,'Hidden')))continue;await add(ck,font,{start:a,end:b},'正文字符 '+a+'–'+b,auditFields[ck][1]);}
       await yieldWork('正在读取字符格式：'+b+' / '+end);
     }
     if(charKeys.length)for(var a=start;a<end;a+=8192)await characters(a,Math.min(end,a+8192));
