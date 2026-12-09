@@ -6,16 +6,19 @@ const os = require('node:os');
 const {parseStringPromise, Builder} = require('xml2js');
 const ROOT = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
-const PAYLOAD = ['index.html', 'main.js', 'ribbon.xml', 'js/font-audit-core.js', 'ui/panel.html', 'ui/panel.css', 'ui/panel.js'];
+const PAYLOAD = ['index.html', 'main.js', 'ribbon.xml', 'js/font-audit-core.js', 'ui/panel.html', 'ui/panel.css', 'ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
 
-function addonsPath(platform = process.platform, home = os.homedir()) {
+function addonsPath(platform = process.platform, home = os.homedir(), env = process.env) {
   if (platform === 'darwin') return path.join(home, 'Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons');
-  throw new Error('此安装脚本当前仅支持 macOS。');
+  if (platform === 'win32') return path.win32.join(env.APPDATA || path.win32.join(home, 'AppData', 'Roaming'), 'kingsoft', 'wps', 'jsaddons');
+  throw new Error('此安装脚本当前仅支持 macOS 和 Windows。');
 }
 
 async function readRegistry(filename) {
   if (!fs.existsSync(filename)) return {jsplugins:{}};
-  const data = await parseStringPromise(fs.readFileSync(filename, 'utf8'));
+  const source = fs.readFileSync(filename, 'utf8');
+  if (/<!DOCTYPE|<!ENTITY/i.test(source)) throw Error('publish.xml 包含不支持的 DTD，未修改文件。');
+  const data = await parseStringPromise(source);
   if (!data || !Object.hasOwn(data, 'jsplugins')) throw new Error('publish.xml 缺少 jsplugins 根节点，未修改任何文件。');
   if (data.jsplugins === '') data.jsplugins = {};
   if (!data.jsplugins || typeof data.jsplugins !== 'object') throw new Error('publish.xml 格式无效。');
@@ -87,7 +90,11 @@ async function manage(command, target = addonsPath()) {
   return {command, destination, registryPath, backup, message:'离线安装完成。保存文档并完全退出 WPS，重新启动后自动加载；无需 Node、npm 或本地 Web 服务常驻。'};
 }
 
-if (require.main === module) {
-  manage(process.argv[2] || 'install').then(result => console.log(JSON.stringify(result, null, 2))).catch(error => {console.error('安装操作失败：' + error.message); process.exitCode=1;});
+if (require.main === module && process.platform === 'win32') {
+  const result = require('node:child_process').spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', path.join(ROOT, 'scripts/install-windows.ps1'), '-Action', process.argv[2] || 'install', '-PackageRoot', ROOT], {stdio:'inherit'});
+  if(result.error)console.error(result.error.message);
+  process.exitCode = result.status == null ? 1 : result.status;
+} else if (require.main === module) {
+  manage(process.argv[2] || 'install').then(result => console.log(JSON.stringify(result, null, 2))).catch(error => {console.error('安装操作失败：' + error.message);if(['EPERM','EACCES'].includes(error.code)){console.error(process.platform === 'win32' ? '无法访问当前用户的 WPS 插件目录。请退出 WPS，确认使用同一 Windows 用户，并检查安全软件或企业权限策略；不要删除其他插件配置。' : '当前进程无法访问 WPS 插件目录。未修改系统权限。请检查系统设置 → 隐私与安全 → 文件与文件夹 → ChatGPT → WPS Office；请勿使用 chmod 777 或删除 WPS 配置。');} process.exitCode=1;});
 }
 module.exports = {manage, addonsPath, PAYLOAD};

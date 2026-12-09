@@ -1,19 +1,19 @@
 # WPS 字体审计 · WPS Font Audit
 
-**找出 WPS 文档里混入的字体，定位到文字，再统一替换。**
+**在 WPS 侧栏检查字体、字号、段落和页面格式，定位文字，生成离线扫描报告。**
 
-面向 Mac 上使用 WPS 文字的人：检查字体分布、用不同颜色标记不同字体、逐处定位，并将字体统一为当前文档已有的字体。
+面向 macOS 与 Windows 的 WPS 文字用户：按需启用审计分类，查看格式分布，按人工填写的标准核对，并保留字体标记、替换和恢复功能。
 
-[![Release](https://img.shields.io/github/v/release/auphabeta/wps-font-audit?label=下载版本)](https://github.com/auphabeta/wps-font-audit/releases/latest)
-![Platform](https://img.shields.io/badge/platform-macOS-205a45)
+[![Release](https://img.shields.io/github/v/release/auphabeta/wps-font-audit?label=下载版本)](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-205a45)
 ![Status](https://img.shields.io/badge/status-beta-a47b37)
 [![Stars](https://img.shields.io/github/stars/auphabeta/wps-font-audit?style=social)](https://github.com/auphabeta/wps-font-audit/stargazers)
 
-[下载安装包](https://github.com/auphabeta/wps-font-audit/releases/latest) · [安装说明](docs/distribution-macos.md) · [反馈问题](https://github.com/auphabeta/wps-font-audit/issues/new/choose) · [English](README.en.md)
+[下载安装包](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5) · [Mac 安装](docs/distribution-macos.md) · [Windows 安装](docs/distribution-windows.md) · [反馈问题](https://github.com/auphabeta/wps-font-audit/issues/new/choose) · [English](README.en.md)
 
 ![字体审计工作流示意：查看字体分布、定位少量混用字体、替换为文档已有字体。图中为示例数据，非实机截图。](docs/assets/overview.svg)
 
-> 当前为 **Mac 测试版**，主要面向 WPS 文字正文。安装包未经过 Apple 签名与公证，其他电脑曾反馈安装失败，尚在排查；字体替换已通过自动化测试，仍需更多实机验证。建议先用文档副本试用。
+> 当前为 **v0.4.0-beta.5 双平台预览版**。Mac 安装流程已有实机记录，用户已反馈 Windows 安装成功；新增审计和不同 WPS 版本仍需继续验收。安装脚本未签名，Mac 包未公证。建议先用文档副本试用。
 
 ## 你是否遇到过这些情况？
 
@@ -34,6 +34,10 @@
 | 字体统一替换 | 目标从当前文档已有字体中选择；替换前核对范围，可撤销最近一次替换 |
 | 替换进度 | 分阶段显示校验、备份、替换进度、片段数与已用时；有稳定数据后估算替换阶段剩余时间 |
 | 替换后免全文重扫 | 写入验证成功后直接更新统计，可接着替换其他字体 |
+| 文档格式审计 | 按需启用字号、颜色、段落、行距、缩进、页面与分节、页码和元信息等检查 |
+| 人工规范 | 核对允许字体/字号、对齐、行距和页边距；未设标准的项目仅统计 |
+| 扫描进度与取消 | 显示阶段与耗时，可在检查点取消，并保留完整阶段的结果 |
+| 扫描报告 | 离线 HTML，支持打印为 PDF；默认隐藏作者、元信息和文字示例 |
 | CSV 导出 | 导出本次字体检查清单，便于校对与留档 |
 | 内嵌侧栏与离线加载 | 安装后随 WPS 加载，使用时不需要启动终端或本地 Web 服务 |
 
@@ -41,8 +45,12 @@
 
 ## 如何安装？无需 Node.js 或 npm
 
+**Windows：** 从本预发布版本下载 `windows.zip`，完整解压，保存并关闭 WPS 窗口后运行 `install.cmd`。若提示未签名，确认来源与校验值后在 ZIP 属性中手动解除锁定并重新解压。[完整 Windows 说明](docs/distribution-windows.md)。
+
+**Mac：**
+
 1. 先安装并启动过 Mac 版 WPS Office，保存文档并 **完全退出 WPS（Command + Q）**。
-2. 在 [最新 Release](https://github.com/auphabeta/wps-font-audit/releases/latest) 的 **Assets** 中下载名称以 **macos.zip** 结尾的安装包。不要选择 GitHub 自动生成的 Source code ZIP。
+2. 在 [最新 Release](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5) 的 **Assets** 中下载名称以 **macos.zip** 结尾的安装包。不要选择 GitHub 自动生成的 Source code ZIP。
 3. **完整解压**，双击包内的 `install.command`；不要单独移动这个文件。
 4. 安装完成后重新打开 WPS 文字，在功能区点击 **字体审计 → 字体统计与高亮**。
 
@@ -69,11 +77,12 @@
 | 项目 | 当前状态 |
 | --- | --- |
 | macOS + WPS 文字 | 主要支持路径；扫描、定位和原色恢复已有 Mac 实机检查记录 |
-| 字体替换 | 46 项自动化测试中包含替换回归；仍需更多原生 WPS 实机验证 |
+| 自动化验证 | macOS 与临时 PowerShell 7 环境：84 项通过；1 项 Windows 文件属性回滚测试待 Windows 环境执行 |
 | Intel Mac / 其他 WPS 发行版 | 尚未完成兼容性验证 |
-| Windows | 当前没有安装包 |
+| Windows | 提供独立离线包，用户已反馈安装成功；完整宿主功能与版本兼容仍待验收 |
 | WPS 表格 / 演示 | 保留扫描和定位接口，未实机验收；没有字体替换功能 |
-| 页眉页脚、浮动文本框、批注 | 不在文字正文的扫描与替换范围内 |
+| 页眉页脚、批注 | 可单独读取信息；不属于字体扫描和替换范围 |
+| 浮动文本框、脚注、尾注 | 不在新增正文格式审计的扫描范围内 |
 | 缺失字体、字体授权、嵌入字体提取 | 不提供检测或处理 |
 
 字体以 WPS 返回的名称为准，不等于本机字体安装检测。预览也可能使用本机替代字体。每种字体最多展示 2,000 条定位记录；字符统计排除部分控制符，和 WPS 字数统计口径不同。
@@ -101,7 +110,7 @@
 - [提出功能建议](https://github.com/auphabeta/wps-font-audit/issues/new?template=feature_request.yml)：说明你要解决的排版或校对问题。
 - 参与适配、测试或文档改进，先阅读 [贡献说明](CONTRIBUTING.md)。
 
-接下来重点是补齐不同 Mac / WPS 版本的安装验证、长文档实测和字体替换的原生验收。Windows 支持仍待适配，没有承诺发布时间。
+接下来重点是补齐不同 Mac / Windows WPS 版本的宿主验收、长文档实测和报告打印分页检查。[功能与限制](docs/format-audit.md) · [实机验收清单](docs/acceptance-checklist.md)。
 
 ## 开发
 
@@ -109,9 +118,21 @@
 npm ci
 npm test
 npm run install:local
-npm run package:mac
+npm run package:all
 ```
 
 源码调试需要 Node.js 与支持 JS 加载项的 WPS。用户安装 ZIP 无需 Node.js。更多实现、目录及调试说明见 [开发文档](docs/development.md)，验证范围见 [测试记录](docs/test-report.md)。
 
 本仓库公开源码，目前尚未指定开源许可证。项目为非官方工具，与 WPS / 金山办公无隶属关系。
+
+
+### Windows 预览适配
+
+Windows 用户完整解压对应 ZIP 后，保存并退出 WPS，运行 `install.cmd`；`uninstall.cmd` 仅移除本插件注册，`diagnose.cmd` 输出诊断日志。使用系统 Windows PowerShell 5.1，无需 Node.js 或 debug 服务。Windows 必须允许运行该本地脚本；脚本仅为本次进程指定 RemoteSigned，不更改系统/用户全局策略或 WPS 安全配置。
+
+开发者运行 `npm run package:win` 生成 Windows 包，`install:local/status:local/uninstall:local` 在 Windows 使用当前用户 APPDATA。详见 [Windows 安装说明](docs/distribution-windows.md)。Windows 实机运行与版本兼容尚未验收；Mac 测试不代表 Windows WPS 通过。
+
+
+### 双平台离线包同步构建
+
+在 macOS 运行 `npm run package:all`，一次生成同版本的 Mac 和 Windows ZIP 及各自 SHA-256。Windows 构建机仍可单独运行 `npm run package:win`。侧栏只列出当前已启用的审计项目；首次使用默认仅启用字体，已有用户的保存选择继续保留。

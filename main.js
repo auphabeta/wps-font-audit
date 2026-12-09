@@ -5,6 +5,12 @@
 
 function GetUrlPath() {
   var href = document.location.toString().replace(/\\/g, '/');
+  var drivePath = /^[A-Za-z]:\//.test(href), uncPath = /^\/\/[^/]/.test(href);
+  if (drivePath || uncPath) {
+    var base = href.substring(0, href.lastIndexOf('/') + 1);
+    return (drivePath ? 'file:///' : 'file:') + encodeURI(base).replace(/#/g, '%23').replace(/\?/g, '%3F');
+  }
+  href = href.split('#')[0].split('?')[0];
   var index = href.lastIndexOf('/');
   return index >= 0 ? href.substring(0, index + 1) : '';
 }
@@ -25,7 +31,7 @@ function OnAddInLoad(ribbon) {
   return true;
 }
 
-var FONT_AUDIT_VERSION = '0.2.9';
+var FONT_AUDIT_VERSION = '0.4.0-beta.5';
 
 var FONT_AUDIT_PANE_KEY = 'font_audit_taskpane_id';
 

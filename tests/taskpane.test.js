@@ -24,3 +24,13 @@ test("ribbon opens a right docked pane and reuses it without resetting results",
 test("deleted stored pane is recreated",()=>{
   const f=setup(true);assert.equal(f.open(),true);assert.equal(f.created(),1);
 });
+
+
+test('panel base URLs handle Windows native drives, UNC, Chinese names, spaces and query strings',()=>{
+ for(const [location,expected] of [
+  ['C:\\Users\\张三\\项目 #1\\index.html','file:///C:/Users/%E5%BC%A0%E4%B8%89/%E9%A1%B9%E7%9B%AE%20%231/'],
+  ['\\\\server\\share\\font audit\\index.html','file://server/share/font%20audit/'],
+  ['file:///C:/Users/test/font%20audit/index.html?debug=/extra/path#test','file:///C:/Users/test/font%20audit/'],
+  ['http://127.0.0.1:3889/index.html?path=/extra/','http://127.0.0.1:3889/']
+ ]){const context={document:{location}};vm.runInNewContext(source,context);assert.equal(context.GetUrlPath(),expected);}
+});

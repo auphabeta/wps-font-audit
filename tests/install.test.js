@@ -40,5 +40,16 @@ test('malformed registry is left untouched', async t => {
 });
 test('macOS target is independent from the project directory', () => {
   assert.equal(addonsPath('darwin', '/Users/test'), '/Users/test/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons');
-  assert.throws(() => addonsPath('linux', '/tmp'), /仅支持 macOS/);
+  assert.throws(() => addonsPath('linux', '/tmp'), /仅支持 macOS 和 Windows/);
+});
+
+
+test('Windows developer paths use roaming APPDATA, including relocated and Chinese profiles',()=>{
+  assert.equal(addonsPath('win32','C:\\Users\\test',{APPDATA:'D:\\用户资料\\Roaming'}),'D:\\用户资料\\Roaming\\kingsoft\\wps\\jsaddons');
+  assert.equal(addonsPath('win32','C:\\Users\\test',{}),'C:\\Users\\test\\AppData\\Roaming\\kingsoft\\wps\\jsaddons');
+});
+
+test('developer installer refuses DTD without rewriting registration',async t=>{
+  const target=sandbox(t),file=path.join(target,'publish.xml'),xml='<!DOCTYPE jsplugins [<!ENTITY x "unsafe">]><jsplugins/>';
+  fs.writeFileSync(file,xml);await assert.rejects(manage('install',target),/DTD/);assert.equal(fs.readFileSync(file,'utf8'),xml);
 });

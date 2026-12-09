@@ -3,10 +3,113 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','reportIncludeMetadata','reportIncludeSamples','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   document.getElementById('pluginVersion').textContent = window.FontAudit && window.FontAudit.VERSION ? 'v' + window.FontAudit.VERSION : '版本未知';
+  var model=window.AuditModel;
+  var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='';
+  var ruleInput={mode:'distribution'}, rules=model.parseRules(ruleInput);
+  var configKey = 'font-audit-settings-v1';
+  var config = {font: true}, draft = null, formatResult = null, reportSnapshot = null;
+  var auditKeys = ['font','size','color','emphasis','spacing','alignment','lineSpacing','paragraphSpacing','indent','empty','paper','margins','sections','header','pageNumber','author','metadata','comments','revisions','hidden','links'];
+  function enabledCount() {return auditKeys.filter(function(k){return config[k];}).length;}
+  try {
+    var stored = JSON.parse(window.localStorage.getItem(configKey));
+    if (stored && stored.version === 1) {auditKeys.forEach(function(k){if(typeof stored[k] === 'boolean') config[k]=stored[k];});if(stored.rules){try{rules=model.parseRules(stored.rules);ruleInput=stored.rules;}catch(ignore){}}}
+  } catch (e) {}
+  var auditGroups = [
+    ['字体与字符', [['font','字体',true],['size','字号'],['color','文字颜色'],['emphasis','粗体 / 斜体 / 下划线'],['spacing','字符间距']]],
+    ['段落', [['alignment','对齐方式'],['lineSpacing','行距'],['paragraphSpacing','段前 / 段后'],['indent','首行 / 悬挂 / 左右缩进'],['empty','空段落']]],
+    ['页面与分节', [['paper','纸张尺寸与方向'],['margins','页边距'],['sections','分节设置']]],
+    ['页眉页脚与页码', [['header','页眉 / 页脚'],['pageNumber','页码字段与编号']]],
+    ['文档信息', [['author','作者 / 最后保存者'],['metadata','标题 / 主题等元信息']]],
+    ['清理检查', [['comments','批注'],['revisions','修订'],['hidden','隐藏文字'],['links','超链接']]]
+  ];
+  function renderScope() {
+    els.auditScope.textContent = enabledCount() ? '已启用 '+enabledCount()+' 项审计 · 设置 →' : '未启用审计 · 设置 →';
+    els.configNotice.hidden=!configChanged&&!resultStale;
+    if(resultStale){els.configNotice.textContent=resultStale;renderNavigation();return;}
+    if(configChanged)els.configNotice.textContent='配置已变更，当前结果来自旧配置；重新扫描后应用。导出报告仍使用扫描时配置。';
+    renderNavigation();
+  }
+  function checkState(key){
+    var check=session?session.checks.find(function(c){return c.key===key;}):{key:key,enabled:!!config[key]};
+    if(!config[key])return '未启用';
+    if(!check.enabled)return '待扫描';
+    if(resultStale)return '已过期';
+    return session?model.status(check,state.result,formatResult):'待扫描';
+  }
+  function hasMismatch(key){
+    if(!session)return false;
+    if(key==='font')return state.result&&state.result.fonts.some(function(f){return model.judge('font',f,session.rules)==='不符合';});
+    var item=formatResult&&formatResult.items.find(function(i){return i.key===key;});
+    return item&&item.rows.some(function(row){return model.judge(key,row,session.rules)==='不符合';});
+  }
+  function renderNavigation(){
+    if(activeAudit!=='overview'&&!config[activeAudit]){activeAudit='overview';resultQuery='';resultPage=0;els.formatResults.hidden=true;}
+    var done=0,attention=0,off=0,query=els.categorySearch.value.trim().toLowerCase(),filter=els.categoryState.value||'all';
+    var entries=auditKeys.map(function(key){var status=checkState(key),fail=hasMismatch(key);if(status==='未启用')off++;else if(status==='已完成'&&!fail)done++;else attention++;return {key:key,name:auditName(key),status:status,fail:fail};});
+    els.countDone.textContent=done;els.countAttention.textContent=attention;els.countOff.textContent=off;
+    if(filter==='off'){filter='all';els.categoryState.value='all';}
+    var visible=entries.filter(function(e){return !!config[e.key]&&e.name.toLowerCase().indexOf(query)>=0&&(filter==='all'||filter==='off'&&e.status==='未启用'||filter==='done'&&e.status==='已完成'&&!e.fail||filter==='attention'&&e.status!=='未启用'&&(e.status!=='已完成'||e.fail));});
+    els.categoryNav.innerHTML='<button type="button" class="category-button" data-audit-nav="overview" aria-current="'+(activeAudit==='overview')+'"><strong>检查概览</strong><small>已启用项目</small></button>'+visible.map(function(e){return '<button type="button" class="category-button" data-audit-nav="'+e.key+'" aria-current="'+(activeAudit===e.key)+'"><strong>'+escapeHtml(e.name)+'</strong><small>'+ (e.fail?'不符合规范':e.status)+'</small></button>';}).join('')+(visible.length?'':'<p class="muted">没有匹配项目。</p>');
+    els.overviewCards.innerHTML=entries.filter(function(e){return !!config[e.key];}).map(function(e){return '<button type="button" class="overview-card" data-audit-nav="'+e.key+'"><span class="badge '+(e.fail?'fail':e.status==='已完成'?'':'attention')+'">'+(e.fail?'不符合规范':e.status)+'</span><strong>'+escapeHtml(e.name)+'</strong><small>'+ (e.key==='font'&&state.result?state.result.fonts.length+' 种字体':e.status==='待扫描'?'扫描后查看分布与位置':'查看结果与读取范围')+' →</small></button>';}).join('')||'<div class="empty">尚未启用审计内容，请从右上角设置开始。</div>';
+    els.fontWorkspace.hidden=activeAudit!=='font';els.fontSummary.hidden=activeAudit!=='font';els.overviewContent.hidden=activeAudit!=='overview';
+    els.btnBackCategories.hidden=false;
+    els.btnBackCategories.textContent='← 返回审计分类';
+  }
+  function chooseAudit(key){if(key!=='overview'&&!config[key])return;activeAudit=key;resultQuery='';resultPage=0;renderNavigation();renderFormats();var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.add('category-open');}
+  function categoryClick(event){var button=event.target.closest('[data-audit-nav]');if(button)chooseAudit(button.getAttribute('data-audit-nav'));}
+  els.categoryNav.addEventListener('click',categoryClick);els.overviewCards.addEventListener('click',categoryClick);
+  els.categorySearch.addEventListener('input',renderNavigation);els.categoryState.addEventListener('change',renderNavigation);
+  els.btnBackCategories.addEventListener('click',function(){var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.remove('category-open');});
+  if(document.addEventListener)document.addEventListener('click',function(event){var button=event.target.closest('[data-state-filter]');if(button){if(button.getAttribute('data-state-filter')==='off'){openSettings();return;}els.categoryState.value=button.getAttribute('data-state-filter');var layout=document.querySelector('.audit-layout');if(layout)layout.classList.remove('category-open');renderNavigation();}});
+  function renderSettings() {
+    els.auditOptions.innerHTML = auditGroups.map(function (group) {
+      return '<fieldset class="audit-group"><legend>' + group[0] + '</legend>' + group[1].map(function (item) {
+        return '<label class="audit-option' + '' + '"><input type="checkbox" data-audit="' + item[0] + '"' + (draft[item[0]] ? ' checked' : '') + '><span>' + item[1] + '</span><small>' + '扫描后确认支持' + '</small></label>';
+      }).join('') + '</fieldset>';
+    }).join('');
+  }
+  var settingsReturn = null;
+  function openSettings() {
+    if (state.busy) return;
+    settingsReturn = document.activeElement;
+    closeTargetMenu();
+    draft = Object.assign({},config); renderSettings();fillRuleInputs(ruleInput);
+    els.settingsMessage.textContent = '新增审计仅支持文字；完整检查耗时较长。未填写规范的项目仅统计。';
+    els.settingsPanel.hidden = false;
+    if (els.settingsCard.focus) els.settingsCard.focus();
+  }
+  function closeSettings() {
+    els.settingsPanel.hidden = true; draft = null;
+    if (settingsReturn && settingsReturn.focus) settingsReturn.focus();
+  }
+  els.btnSettings.addEventListener('click', openSettings);
+  els.auditScope.addEventListener('click', openSettings);
+  els.btnSettingsClose.addEventListener('click', closeSettings);
+  els.btnSettingsCancel.addEventListener('click', closeSettings);
+  els.btnSettingsDefault.addEventListener('click', function () {draft = model.preset('font');fillRuleInputs({mode:'distribution'});renderSettings();});
+  if(document.addEventListener)document.addEventListener('click',function(event){var button=event.target.closest('[data-preset]');if(button&&draft){draft=model.preset(button.getAttribute('data-preset'));renderSettings();}});
+  els.auditOptions.addEventListener('change', function (event) {
+    var key=event.target.getAttribute('data-audit'); if (draft && auditKeys.indexOf(key)>=0) draft[key] = event.target.checked;
+  });
+  var ruleBindings={mode:'ruleMode',fonts:'ruleFonts',sizes:'ruleSizes',alignment:'ruleAlignment',lineRule:'ruleLine',lineValue:'ruleLineValue',TopMargin:'ruleTop',BottomMargin:'ruleBottom',LeftMargin:'ruleLeft',RightMargin:'ruleRight'};
+  function fillRuleInputs(input){Object.keys(ruleBindings).forEach(function(k){els[ruleBindings[k]].value=input[k]==null?(k==='mode'?'distribution':''):input[k];});}
+  function saveSettings(andScan){
+    var input={};Object.keys(ruleBindings).forEach(function(k){input[k]=els[ruleBindings[k]].value;});
+    var parsed;try{parsed=model.parseRules(input);}catch(e){els.settingsMessage.textContent=e.message;return;}
+    if(!auditKeys.some(function(k){return draft[k];})&&andScan){els.settingsMessage.textContent='请至少启用一项审计。';return;}
+    try{window.localStorage.setItem(configKey,JSON.stringify(Object.assign({version:1,rules:input},draft)));}catch(e){els.settingsMessage.textContent='无法保存本机设置，请检查存储权限后重试。';return;}
+    var changed=auditKeys.some(function(k){return !!config[k]!==!!draft[k];})||JSON.stringify(rules)!==JSON.stringify(parsed);
+    config=Object.assign({},draft);ruleInput=input;rules=parsed;if(changed&&session)configChanged=true;
+    closeSettings();renderScope();controls();status(changed?'设置已保存，重新扫描后应用。':'设置已保存。','success');
+    if(andScan)return scan();
+  }
+  els.btnSettingsSave.addEventListener('click',function(){saveSettings(false);});
+  els.btnSettingsScan.addEventListener('click',function(){return saveSettings(true);});
+  renderScope();
   var colors = [
     [7,'黄色','#ffff00'],[4,'鲜绿色','#00ff00'],[3,'青绿色','#00ffff'],[5,'粉红色','#ff00ff'],
     [6,'红色','#ff0000'],[2,'蓝色','#0000ff'],[12,'紫色','#800080'],[16,'浅灰色','#c0c0c0'],
@@ -38,12 +141,15 @@
   function status(message, type) { els.status.textContent = message; els.status.className = 'status ' + (type || ''); }
   function controls() {
     var font = selected(), count = font ? font.locations.length : 0;
-    els.btnScan.disabled = state.busy;
+    els.btnScan.disabled = state.busy || !enabledCount();
+    els.btnSettings.disabled = state.busy;
+    els.auditScope.disabled = state.busy;
     els.btnView.disabled = state.busy || !state.result;
+    els.btnReport.disabled = state.busy || !reportSnapshot;
     els.btnExport.disabled = state.busy || !state.result || !state.result.fonts.length;
-    els.btnHighlight.disabled = state.busy || !font || state.result.host !== 'wps';
+    els.btnHighlight.disabled = state.busy || !!resultStale || !font || state.result.host !== 'wps';
     els.btnHighlight.title = state.result && state.result.host !== 'wps' ? '表格与演示标记尚未经过实机验证，请使用定位' : '备份原高亮色后使用所选颜色标记，并验证宿主颜色';
-    els.btnReplace.disabled = state.busy || !font || state.result.host !== 'wps' || !els.targetFont.value.trim() || !state.result.fonts.some(function (item) {return item.name === els.targetFont.value && item.name !== state.selected;});
+    els.btnReplace.disabled = state.busy || !!resultStale || !font || state.result.host !== 'wps' || !els.targetFont.value.trim() || !state.result.fonts.some(function (item) {return item.name === els.targetFont.value && item.name !== state.selected;});
     els.targetFont.disabled = state.busy || !font || state.result.host !== 'wps' || !state.result.fonts.some(function (item) {return item.name !== state.selected;});
     els.targetFontTrigger.disabled = els.targetFont.disabled;
     if (els.targetFontTrigger.disabled) closeTargetMenu();
@@ -58,13 +164,14 @@
     els.txtFilter.disabled = state.busy;
     els.sortOrder.disabled = state.busy;
     renderColors();
+    renderNavigation();
     document.body.classList.toggle('is-busy', state.busy);
   }
   async function action(task) {
     if (state.busy) return;
     state.busy = true; controls();
     try { await task(); }
-    catch (e) { status(e && e.message ? e.message : String(e), 'error'); }
+    catch (e) { var message=e&&e.message?e.message:String(e);if(/已切换|正文已编辑|正文已变化|文档发生变化/.test(message)){resultStale='文档已切换或正文变化，当前结果已过期，请重新扫描。';reportSnapshot=null;renderScope();}status(message,'error'); }
     finally {state.busy = false; controls();}
   }
   function renderList() {
@@ -77,7 +184,8 @@
     els.listCount.textContent = fonts.length + ' / ' + state.result.fonts.length + ' 项';
     els.fontList.innerHTML = fonts.length ? fonts.map(function (f) {
       var share = state.result.totalCharacters ? f.characters / state.result.totalCharacters * 100 : 0;
-      return '<button class="font-item' + (f.name === state.selected ? ' selected' : '') + '" data-font="' + escapeHtml(f.name) + '" aria-pressed="' + (f.name === state.selected) + '"><span class="font-top"><strong>' + escapeHtml(f.name) + '</strong><span>' + share.toFixed(1) + '%</span></span><span class="font-bottom"><span>' + number(f.characters) + ' 字符</span><span>' + number(f.occurrences) + ' 处</span></span><span class="distribution"><i style="width:' + share.toFixed(2) + '%"></i></span></button>';
+      var judgement=model.judge('font',f,session&&session.rules);
+      return '<button class="font-item' + (f.name === state.selected ? ' selected' : '') + '" data-font="' + escapeHtml(f.name) + '" aria-pressed="' + (f.name === state.selected) + '"><span class="font-top"><strong title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</strong><span>' + share.toFixed(1) + '%</span></span><span class="font-bottom"><span>' + number(f.characters) + ' 字符</span><span>' + number(f.occurrences) + ' 处</span></span><span class="distribution"><i style="width:' + share.toFixed(2) + '%"></i></span>'+(judgement==='仅统计'?'':'<small class="font-judgement">'+judgement+'</small>')+'</button>';
     }).join('') : '<div class="empty"><strong>' + (keyword ? '没有匹配的字体' : '未发现可统计的文本') + '</strong><p>' + (keyword ? '试试其他名称，或清空搜索。' : '请确认当前文件有正文文本。') + '</p></div>';
   }
   function locationLabel(loc) {
@@ -140,7 +248,7 @@
     els.detailContent.hidden = !font;
     if (!font) {els.fontShare.textContent = '—'; controls(); return;}
     els.selectedName.textContent = font.name;
-    els.selectedMeta.textContent = number(font.characters) + ' 个字符 · ' + number(font.occurrences) + ' 处连续片段';
+    els.selectedMeta.textContent = number(font.characters) + ' 个字符 · ' + number(font.occurrences) + ' 处连续片段 · '+model.judge('font',font,session&&session.rules);
     els.fontShare.textContent = (font.characters / state.result.totalCharacters * 100).toFixed(1) + '% 占比';
     scheduleFontPreview(font.name);
     els.locationCounter.textContent = (state.position + 1) + ' / ' + font.locations.length;
@@ -154,6 +262,7 @@
     controls();
   }
   function applyResult(result, selectedName) {
+    renderScope();
     state.result = result;
     state.selected = selectedName || '';
     if (selectedName) els.txtFilter.value = '';
@@ -166,26 +275,64 @@
     els.sumLocations.textContent = number(result.totalLocations);
     renderList(); renderDetail();
   }
-  async function refreshScan() {
-      hideProgress();
-      els.replaceConfirm.hidden = true;
-      status('正在扫描，请保持当前文档不变…','busy');
-      state.result = null; state.selected = ''; state.position = -1;
-      els.fontList.innerHTML = '<div class="empty">正在读取文档字体…</div>';
-      ['sumFonts','sumChars','sumLocations'].forEach(function (id) {els[id].textContent = '—';});
-      renderDetail();
-      try {
-        var result = await window.FontAudit.scan({onProgress:function (p) {
-          if (p.phase === 'chunk') status('正在扫描正文：' + number(p.scanned) + ' / ' + number(p.total),'busy');
-          if (p.phase === 'sheet') status('正在扫描工作表：' + p.sheet,'busy');
-          if (p.phase === 'slide') status('正在扫描幻灯片：' + p.slide + ' / ' + p.totalSlides,'busy');
-        }});
-        applyResult(result);
-        status(result.warnings.length ? result.warnings.join(' ') : '扫描完成 · 选择字体查看片段，点击“标记全部位置”查看正文分布。', result.warnings.length ? 'error' : 'success');
-      } catch (e) {els.fontList.innerHTML = '<div class="empty"><strong>扫描未完成</strong><p>查看上方提示后重试。</p></div>'; throw e;}
+  function updateScanProgress(label,percent){
+    els.scanProgressTitle.textContent=label;
+    if(percent==null){if(els.scanProgressBar.removeAttribute)els.scanProgressBar.removeAttribute('value');}
+    else els.scanProgressBar.value=percent;
+    els.scanProgressDetail.textContent='已用时 '+Math.floor((Date.now()-scanStarted)/1000)+' 秒 · 可取消；请保持文档不变。';
   }
+  els.btnCancelScan.addEventListener('click',function(){cancelScan=true;els.btnCancelScan.disabled=true;els.scanProgressDetail.textContent='正在等待安全检查点停止…';});
+  function captureReport(error){
+    if(!state.result&&(!formatResult||!formatResult.items.length))return;
+    reportSnapshot=JSON.parse(JSON.stringify({documentName:formatResult?formatResult.documentName:state.result.documentName,scannedAt:new Date().toLocaleString('zh-CN'),version:window.FontAudit.VERSION,fonts:state.result,formats:formatResult,checks:session.checks,rules:session.rules,incomplete:error||''}));
+  }
+  async function refreshScan() {
+    if(!enabledCount()){status('请先在设置中启用审计内容。');return;}
+    hideProgress();els.replaceConfirm.hidden=true;
+    cancelScan=false;scanStarted=Date.now();els.scanProgress.hidden=false;els.btnCancelScan.disabled=false;
+    reportSnapshot=null;formatResult=null;configChanged=false;resultStale='';
+    state.result=null;state.selected='';state.position=-1;
+    session={checks:auditKeys.map(function(key){return {key:key,name:auditName(key),enabled:!!config[key]};}),rules:JSON.parse(JSON.stringify(rules))};
+    els.fontList.innerHTML='<div class="empty">正在读取文档字体…</div>';
+    ['sumFonts','sumChars','sumLocations'].forEach(function(id){els[id].textContent='—';});
+    renderDetail();renderFormats();renderNavigation();status('正在扫描，请保持当前文档不变…','busy');
+    var timer=setInterval(function(){els.scanProgressDetail.textContent='已用时 '+Math.floor((Date.now()-scanStarted)/1000)+' 秒'+(cancelScan?' · 正在等待安全检查点停止…':' · 请保持文档不变。');},1000);
+    function stopCheck(){if(cancelScan){var e=Error('扫描已取消');e.code='CANCELLED';throw e;}}
+    try{
+      if(config.font){updateScanProgress('正在读取字体',null);var result=await window.FontAudit.scan({shouldCancel:function(){return cancelScan;},onProgress:function(p){stopCheck();updateScanProgress(p.phase==='chunk'?'正在读取字体：'+number(p.scanned)+' / '+number(p.total):'正在读取字体',p.phase==='chunk'&&p.total?Math.min(100,p.scanned/p.total*100):null);}});applyResult(result);}
+      else{els.documentName.textContent='正在检查文档格式';els.sumHost.textContent='WPS 文字';els.listCount.textContent='未检查';els.fontList.innerHTML='<div class="empty">字体审计未启用。</div>';renderDetail();}
+      stopCheck();
+      if(auditKeys.some(function(k){return k!=='font'&&config[k];})){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(config,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
+      stopCheck();captureReport();
+      if(formatResult)els.documentName.textContent=formatResult.documentName;
+      status(state.result&&state.result.warnings.length?state.result.warnings.join(' '):'扫描完成。按分类查看结果；未配置规范的项目仅统计。','success');
+    }catch(e){
+      if(e.code==='DOCUMENT_CHANGED'){state.result=null;formatResult=null;reportSnapshot=null;resultStale='扫描期间文档变化，结果已丢弃，请重新扫描。';}
+      else{if(e.partialResult)formatResult=e.partialResult;captureReport(e.message||String(e));}
+      status((e.message||String(e))+(reportSnapshot?'。已完成分类已保留，可导出带未完成说明的报告。':'。请重新扫描。'),'error');
+      if(!state.result)els.fontList.innerHTML='<div class="empty">字体扫描未完成，请重试。</div>';
+    }finally{clearInterval(timer);els.scanProgress.hidden=true;renderDetail();renderFormats();renderScope();}
+  }
+  function auditName(key) {
+    var name=key; auditGroups.forEach(function(group){group[1].forEach(function(item){if(item[0]===key)name=item[1];});}); return name;
+  }
+  function renderFormats() {
+    els.formatResults.hidden=activeAudit==='overview'||activeAudit==='font';
+    if(els.formatResults.hidden)return;
+    var item=formatResult&&formatResult.items.find(function(i){return i.key===activeAudit;});
+    var stateLabel=checkState(activeAudit);
+    if(!item){els.formatResults.innerHTML='<div class="section-heading"><h2>'+escapeHtml(auditName(activeAudit))+'</h2><span>'+stateLabel+'</span></div><div class="empty">'+(stateLabel==='未启用'?'请在设置中启用此项目，保存并扫描。':'扫描完成后在此查看结果。')+'</div>';return;}
+    var entries=item.rows.map(function(row,index){return {row:row,index:index,judge:model.judge(item.key,row,session&&session.rules)};}).filter(function(e){return (model.pretty(item.key,e.row)+' '+e.judge).toLowerCase().indexOf(resultQuery.toLowerCase())>=0;});
+    entries.sort(function(a,b){return resultOrder==='name'?model.pretty(item.key,a.row).localeCompare(model.pretty(item.key,b.row)):(resultOrder==='attention'?({不符合:0,待复核:1,仅统计:2,符合:3}[a.judge]-{不符合:0,待复核:1,仅统计:2,符合:3}[b.judge])||b.row.count-a.row.count:b.row.count-a.row.count);});
+    var pages=Math.max(1,Math.ceil(entries.length/20));resultPage=Math.min(resultPage,pages-1);
+    els.formatResults.innerHTML='<div class="section-heading"><h2>'+escapeHtml(auditName(item.key))+'</h2><span>'+stateLabel+'</span></div><p class="muted">'+escapeHtml(model.ruleSummary(session&&session.rules))+'</p><p class="muted">数量为片段 / 项目数，不是问题数量。位置最多保留每种格式前 100 处。</p>'+(stateLabel!=='已完成'?'<p class="config-notice">部分内容无法读取，不可据此断言不存在问题。</p>':'')+'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性、格式或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>数量 ↓</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注优先</option></select></div>'+entries.slice(resultPage*20,resultPage*20+20).map(function(entry){var row=entry.row;return '<article class="format-row"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><strong>'+escapeHtml(model.pretty(item.key,row))+'</strong><span>'+number(row.count)+' 个片段 / 项目</span><details class="raw-values"><summary>查看原始属性</summary>'+escapeHtml(row.value)+'</details><details class="position-list"><summary>位置记录（'+row.locations.length+'）</summary>'+row.locations.map(function(loc,l){return Number.isFinite(loc.start)&&Number.isFinite(loc.end)?'<button type="button" data-format-row="'+entry.index+'" data-format-location="'+l+'">'+escapeHtml(loc.label)+'</button>':'<small>'+escapeHtml(loc.label)+'</small>';}).join('')+'</details></article>';}).join('')+(entries.length?'':'<div class="empty">'+(resultQuery?'没有匹配结果。':'本次范围内未发现项目。')+'</div>')+'<div class="result-page"><button type="button" data-result-page="-1"'+(resultPage===0?' disabled':'')+'>上一页</button><small>'+ (resultPage+1)+' / '+pages+' 页 · '+entries.length+' 项格式</small><button type="button" data-result-page="1"'+(resultPage===pages-1?' disabled':'')+'>下一页</button></div>';
+  }
+  els.formatResults.addEventListener('input',function(event){if(event.target.id==='formatSearch'){var cursor=event.target.selectionStart;resultQuery=event.target.value;resultPage=0;renderFormats();var input=document.getElementById('formatSearch');if(input&&input.focus){input.focus();if(input.setSelectionRange)input.setSelectionRange(cursor,cursor);}}});
+  els.formatResults.addEventListener('change',function(event){if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;renderFormats();}});
+  els.formatResults.addEventListener('click',function(event){var page=event.target.closest('[data-result-page]');if(page){resultPage+=Number(page.getAttribute('data-result-page'));renderFormats();return;}var button=event.target.closest('[data-format-location]');if(!button||state.busy||!formatResult||resultStale)return;var item=formatResult.items.find(function(i){return i.key===activeAudit;}),loc=item.rows[Number(button.getAttribute('data-format-row'))].locations[Number(button.getAttribute('data-format-location'))];action(async function(){await window.DocumentAudit.locate(loc);status('已定位：'+loc.label,'success');});});
   async function scan() {return action(refreshScan);}
   async function navigate(index) {
+    if(resultStale){status(resultStale,'error');return;}
     await action(async function () {
       var font = selected();
       if (!font || !font.locations.length) return;
@@ -196,6 +343,21 @@
       status('已定位到 ' + font.name + ' 的第 ' + (next + 1) + ' 处 · ' + locationLabel(font.locations[next]), 'success');
     });
   }
+  function exportReport() {
+    if(state.busy || !reportSnapshot)return;
+    try {
+      var html=window.AuditReport.build(reportSnapshot,{includeMetadata:els.reportIncludeMetadata.checked,includeSamples:els.reportIncludeSamples.checked}),blob=new Blob([html],{type:'text/html;charset=utf-8'});
+      var url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='文档扫描报告-'+reportSnapshot.documentName.replace(/[\\/:*?"<>|]/g,'_')+'.html';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},1500);
+      els.reportOptions.hidden=true;
+      status('已发起报告下载。打开 HTML 报告可打印或保存为 PDF；报告记录的是扫描完成时的结果。','success');
+    } catch(e){status('报告导出失败：'+(e.message||String(e)),'error');}
+  }
+  els.btnReport.addEventListener('click',function(){if(!reportSnapshot||state.busy)return;els.reportIncludeMetadata.checked=false;els.reportIncludeSamples.checked=false;els.reportOptions.hidden=false;if(els.reportOptionsCard.focus)els.reportOptionsCard.focus();});
+  els.btnReportCancel.addEventListener('click',function(){els.reportOptions.hidden=true;if(els.btnReport.focus)els.btnReport.focus();});
+  els.btnReportDownload.addEventListener('click',exportReport);
   function csvCell(value) {
     var text = String(value == null ? '' : value);
     if (/^[\s]*[=+@-]/.test(text)) text = "'" + text;
@@ -297,6 +459,17 @@
   }
   els.btnDismissProgress.addEventListener('click', function () {if (!state.busy) hideProgress();});
   window.addEventListener('keydown', function (event) {
+    if(!els.reportOptions.hidden){if(event.key==='Escape'){event.preventDefault();els.reportOptions.hidden=true;if(els.btnReport.focus)els.btnReport.focus();}if(event.key==='Tab'&&els.reportOptionsCard.querySelectorAll){var nodes=els.reportOptionsCard.querySelectorAll('button,input'),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&(document.activeElement===first||document.activeElement===els.reportOptionsCard)){event.preventDefault();last.focus();}else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===els.reportOptionsCard)){event.preventDefault();first.focus();}}return;}
+    if (!els.settingsPanel.hidden) {
+      if (event.key === 'Escape') {event.preventDefault(); closeSettings();}
+      if (event.key === 'Tab' && els.settingsCard.querySelectorAll) {
+        var focusable = Array.prototype.slice.call(els.settingsCard.querySelectorAll('button:not(:disabled), input:not(:disabled)'));
+        var first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === els.settingsCard)) {event.preventDefault(); last.focus();}
+        else if (!event.shiftKey && (document.activeElement === last || document.activeElement === els.settingsCard)) {event.preventDefault(); first.focus();}
+      }
+      return;
+    }
     if (event.key === 'Escape' && !els.targetFontMenu.hidden) { closeTargetMenu(); return; }
     if (els.replaceProgress.hidden) return;
     if (event.key === 'Escape' && !state.busy) {event.preventDefault(); hideProgress();}
@@ -330,6 +503,7 @@
   els.btnReplaceConfirm.addEventListener('click', function () {return action(async function () {
     if (els.replaceConfirm.hidden || !selected()) return;
     els.replaceConfirm.hidden = true;
+    reportSnapshot=null;formatResult=null;renderFormats();
     status('正在替换字体并验证结果…', 'busy');
     if (dismissProgressTimer !== null) clearTimeout(dismissProgressTimer);
     dismissProgressTimer = null;
@@ -338,6 +512,7 @@
     try {
       var info = await window.FontAudit.replaceFont(state.selected, els.targetFont.value.trim(), {onProgress:showReplaceProgress});
       applyResult(info.result, info.target);
+      if(formatResult){formatResult=null;renderFormats();els.configNotice.hidden=false;els.configNotice.textContent='字体替换可能影响排版，请重新扫描以更新其他格式审计。';}
       els.btnDismissProgress.hidden = false;
       els.replaceProgressDetail.textContent += ' 此提示将在 2 秒后自动关闭。';
       dismissProgressTimer = setTimeout(hideProgress, 2000);
@@ -355,6 +530,7 @@
     }
   });});
   els.btnUndoReplace.addEventListener('click', function () {return action(async function () {
+    reportSnapshot=null;
     status('正在恢复替换前的字体…', 'busy');
     try {
       await window.FontAudit.undoFontReplacement();

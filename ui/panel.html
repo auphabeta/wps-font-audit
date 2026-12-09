@@ -9,12 +9,19 @@
 <body>
   <div class="topbar">
   <header class="header">
-    <div class="brand"><span class="monogram" aria-hidden="true">Aa</span><div><span class="eyebrow">FONT INSPECTOR</span><h1>字体审计 <span id="pluginVersion" class="plugin-version">v0.2.9</span></h1></div></div>
-    <button id="btnScan" class="primary">扫描当前文件 <span aria-hidden="true">↻</span></button>
+    <div class="brand"><span class="monogram" aria-hidden="true">Aa</span><div><span class="eyebrow">DOCUMENT INSPECTOR</span><h1>文档审计 <span id="pluginVersion" class="plugin-version">v0.4.0-beta.5</span></h1></div></div>
+    <div class="header-actions"><button id="btnSettings" class="settings-trigger" type="button" aria-label="审计设置" title="审计设置">⚙</button><button id="btnScan" class="primary">扫描当前文件 <span aria-hidden="true">↻</span></button></div>
   </header>
-  <div class="document-line"><span class="dot"></span><span id="documentName">打开文档，开始一次字体检查</span><span id="sumHost" class="host">未扫描</span></div>
+  <div class="document-line"><span class="dot"></span><span id="documentName">打开文档，开始一次格式检查</span><span id="sumHost" class="host">未扫描</span></div>
   </div>
-  <section class="summary" aria-label="扫描概览">
+  <button id="auditScope" class="audit-scope" type="button">已启用 1 项审计 · 字体 <span>设置 →</span></button>
+  <p id="configNotice" class="config-notice" role="status" hidden></p>
+  <section id="settingsPanel" class="settings-overlay" hidden><div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1" id="settingsCard"><div class="section-heading"><div><span class="eyebrow">AUDIT PREFERENCES</span><h2 id="settingsTitle">审计设置</h2></div><button id="btnSettingsClose" type="button" aria-label="关闭设置">×</button></div><p class="muted">选择扫描时需要检查的内容。设置仅保存在本机，不修改文档。</p><div class="preset-actions" role="group" aria-label="审计预设"><button type="button" data-preset="font">仅字体</button><button type="button" data-preset="common">常用格式</button><button type="button" data-preset="all">完整检查</button></div><p class="muted">完整检查需读取更多对象，耗时较长。各项支持情况以本次实际读取结果为准。</p><div id="auditOptions"></div>
+<details class="rules-editor"><summary>审计标准 <span>可选</span></summary><label>检查模式<select id="ruleMode"><option value="distribution">查看格式分布</option><option value="rules">按人工规范检查</option></select></label><p class="muted">目标值作用于本次扫描的全部对应范围；标题、正文、表格未自动区分。允许多个字体、字号作为例外。不填写的项目仅统计。</p><label>允许字体（逗号分隔）<input id="ruleFonts" placeholder="宋体, 黑体, Calibri"></label><label>允许字号（磅，逗号分隔）<input id="ruleSizes" placeholder="12, 16, 18"></label><label>对齐方式<select id="ruleAlignment"><option value="">不限制</option value="0">左对齐</option><option value="1">居中</option><option value="2">右对齐</option><option value="3">两端对齐</option><option value="4">分散对齐</option></select></label><label>行距类型<select id="ruleLine"><option value="">不限制</option><option value="0">单倍</option><option value="1">1.5 倍</option><option value="2">双倍</option><option value="3">最小值</option><option value="4">固定值</option><option value="5">多倍</option></select></label><label>行距磅值（可选；多倍行距为 WPS 原始磅值）<input id="ruleLineValue" type="number" step="0.1" min="0" placeholder="例如固定值 28"></label><fieldset class="margin-inputs"><legend>页边距（厘米；留空不限制）</legend><label>上<input id="ruleTop" type="number" min="0" max="20" step="0.01"></label><label>下<input id="ruleBottom" type="number" min="0" max="20" step="0.01"></label><label>左<input id="ruleLeft" type="number" min="0" max="20" step="0.01"></label><label>右<input id="ruleRight" type="number" min="0" max="20" step="0.01"></label></fieldset></details><p id="settingsMessage" role="status" class="muted">新增审计仅支持文字；保存后点击扫描应用。</p><div class="settings-footer"><button id="btnSettingsDefault" type="button" class="text-button">恢复默认</button><button id="btnSettingsCancel" type="button">取消</button><button id="btnSettingsSave" type="button">保存</button><button id="btnSettingsScan" type="button" class="primary">保存并扫描</button></div></div></section>
+  <div class="report-actions"><button id="btnReport" type="button" disabled>导出扫描报告 ↗</button><small>HTML · 可打印为 PDF</small><details class="recovery-actions"><summary>恢复 / 撤销</summary><div><button id="btnRestore">恢复遗留标记</button><button id="btnUndoReplace">撤销上次替换</button></div></details></div>
+  <section class="audit-overview" aria-label="检查完成情况"><button type="button" data-state-filter="done"><strong id="countDone">0</strong><span>已完成</span></button><button type="button" data-state-filter="attention"><strong id="countAttention">0</strong><span>待关注 / 未完成</span></button><button type="button" data-state-filter="off"><strong id="countOff">0</strong><span>未启用 · 设置</span></button></section>
+  <section id="scanProgress" class="scan-progress" hidden><strong id="scanProgressTitle">正在扫描</strong><progress aria-label="扫描阶段进度" id="scanProgressBar" max="100"></progress><div><small id="scanProgressDetail"></small><button id="btnCancelScan" type="button">取消扫描</button></div></section>
+  <section id="fontSummary" class="summary" aria-label="扫描概览">
     <div><strong id="sumFonts">—</strong><span>字体种类</span></div>
     <div><strong id="sumChars">—</strong><span>扫描字符</span></div>
     <div><strong id="sumLocations">—</strong><span>文本片段</span></div>
@@ -30,7 +37,7 @@
     <button id="btnDismissProgress" class="text-button" hidden>关闭提示</button>
     </div>
   </section>
-  <main class="workspace">
+  <div class="audit-layout"><aside id="categorySidebar" class="category-sidebar"><div class="section-heading"><h2>审计分类</h2><span>按需查看</span></div><input id="categorySearch" type="search" placeholder="搜索审计项目" aria-label="搜索审计项目"><select id="categoryState" aria-label="筛选检查状态"><option value="all">全部状态</option><option value="done">已完成</option><option value="attention">待关注 / 未完成</option></select><nav id="categoryNav" aria-label="审计分类"></nav></aside><div class="audit-content"><button id="btnBackCategories" class="text-button" type="button" hidden>← 返回审计分类</button><section id="overviewContent" class="overview-content"><span class="eyebrow">DOCUMENT REVIEW</span><h2>从文档全貌，找到需要关注的细节</h2><p>先选择审计内容，再扫描。按分类查看分布、定位正文，最后导出报告。</p><div id="overviewCards"></div></section><main id="fontWorkspace" class="workspace">
     <section class="font-section" aria-labelledby="listHeading">
       <div class="section-heading"><h2 id="listHeading">文档字体</h2><span id="listCount">0 项</span></div>
       <div class="filter-row"><input id="txtFilter" type="search" aria-label="搜索字体" placeholder="搜索字体名称…" /><select id="sortOrder" aria-label="字体排序"><option value="characters">字符数 ↓</option><option value="name">名称 A–Z</option><option value="occurrences">位置数 ↓</option></select></div>
@@ -43,7 +50,7 @@
       <div id="detailContent" hidden>
         <h3 id="selectedName"></h3><p id="selectedMeta" class="muted"></p>
         <div class="specimen"><span class="specimen-label">字形预览 <span aria-hidden="true">Aa / 0123</span></span><div class="preview" id="fontPreview">字有来处 Aa 0123</div><span class="specimen-caption">以本机可用字体呈现</span></div>
-        <section class="font-replacement" aria-labelledby="replaceHeading">
+        <p class="operation-note">修改文档 · 下列替换操作可撤销</p><section class="font-replacement" aria-labelledby="replaceHeading">
           <div class="section-heading"><h4 id="replaceHeading">替换字体</h4><span>文字正文</span></div>
           <label for="targetFontTrigger">替换为</label>
           <div class="replace-row">
@@ -57,7 +64,7 @@
           <small>目标字体来自当前文档扫描结果，不包含所选原字体。字号、粗体等格式保留。</small>
           <div id="replaceConfirm" class="replace-confirm" hidden><p id="replaceSummary"></p><div><button id="btnReplaceConfirm" type="button" class="primary">确认替换</button><button id="btnReplaceCancel" type="button">取消</button></div></div>
         </section>
-        <fieldset class="color-picker"><legend>标记颜色 <span id="colorName">黄色</span></legend><div id="colorOptions" class="color-options" role="group" aria-label="选择标记颜色"></div><small>选择颜色后，点击“标记全部位置”应用。</small></fieldset>
+        <p class="operation-note">临时标记 · 修改高亮格式，保存前请清除</p><fieldset class="color-picker"><legend>标记颜色 <span id="colorName">黄色</span></legend><div id="colorOptions" class="color-options" role="group" aria-label="选择标记颜色"></div><small>选择颜色后，点击“标记全部位置”应用。</small></fieldset>
         <div class="highlight-actions"><button id="btnHighlight" class="primary" disabled>标记全部位置</button><button id="btnClear">清除标记</button></div>
         <button id="btnView" class="text-button" disabled>收起查看正文 ↗</button>
         <details class="notice"><summary>标记与保存须知</summary><p>标记会修改文档高亮格式，请先清除再保存。标记期间勿编辑正文；若颜色未更新，点击正文刷新。</p></details>
@@ -66,8 +73,12 @@
       </div>
     </section>
   </main>
-  <footer><details class="scope"><summary>扫描范围与恢复</summary><div><p>文字正文 · 表格可见工作表 · 演示文本框</p><button id="btnRestore">恢复遗留标记</button><button id="btnUndoReplace">撤销上次替换</button></div></details><span class="footer-signature">Aa / 字体审计</span></footer>
+  <section id="formatResults" class="format-results" hidden></section></div></div>
+  <section id="reportOptions" class="settings-overlay" hidden><div class="settings-card" id="reportOptionsCard" role="dialog" aria-modal="true" aria-labelledby="reportOptionsTitle" tabindex="-1"><h2 id="reportOptionsTitle">导出扫描报告</h2><p class="muted">报告记录扫描时的文档与配置。分享前可选择是否包含以下信息。</p><label class="audit-option"><input id="reportIncludeMetadata" type="checkbox">包含作者和文档元信息</label><label class="audit-option"><input id="reportIncludeSamples" type="checkbox">包含文字示例、页眉页脚及批注引用内容</label><p class="muted">默认只导出格式统计与位置，隐藏以上信息。打开 HTML 报告可打印为 PDF。</p><div class="settings-footer"><button id="btnReportCancel" type="button">取消</button><button id="btnReportDownload" type="button" class="primary">下载 HTML 报告</button></div></div></section>
+  <footer><details class="scope"><summary>恢复与撤销</summary><div><p>文字正文 · 表格可见工作表 · 演示文本框</p></div></details><span class="footer-signature">Aa / 字体审计</span></footer>
   <script src="../js/font-audit-core.js"></script>
+  <script src="./audit-model.js"></script>
+  <script src="./report.js"></script>
   <script src="./panel.js"></script>
 </body>
 </html>

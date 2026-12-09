@@ -228,3 +228,51 @@ body.taskpane { padding: 14px; }
 .replacement-progress.error .progress-heading { color: #9b533a; }
 
 .plugin-version { display: inline-block; vertical-align: middle; font: 10px Georgia, serif; letter-spacing: 0; font-weight: normal; color: var(--muted); white-space: nowrap; }
+
+/* 审计配置：沿用纸面与墨绿，窄侧栏内独立滚动。 */
+.header-actions {display:flex; align-items:center; gap:6px; flex-shrink:0;}
+.settings-trigger {width:34px; height:34px; padding:0; font-size:21px; background:transparent;}
+.audit-scope {display:flex; width:100%; justify-content:space-between; text-align:left; margin-bottom:12px; color:var(--accent); background:transparent; border-style:dashed; font-size:11px;}
+.config-notice {padding:10px; border-left:3px solid var(--gold); background:#f7efde; font-size:11px;}
+.settings-overlay {position:fixed; inset:0; z-index:1100; background:#1d302b66; display:flex; justify-content:center; align-items:center; padding:12px;}
+.settings-card {background:var(--paper); border:1px solid var(--line); border-radius:14px; width:580px; max-width:100%; max-height:calc(100vh - 24px); overflow:auto; padding:20px; box-shadow:0 16px 50px #142c2933;}
+.settings-card h2 {margin:3px 0 0; font-size:20px;}
+.settings-card > .muted {font-size:11px;}
+.audit-group {border:1px solid var(--line); border-radius:9px; padding:8px 12px; margin:12px 0; background:var(--surface);}
+.audit-group legend {font-weight:600; padding:0 6px;}
+.audit-option {display:flex; align-items:center; gap:9px; min-height:34px; font-size:12px;}
+.audit-option input {width:16px; height:16px; accent-color:var(--accent); flex-shrink:0;}
+.audit-option small {margin-left:auto; white-space:nowrap; font-size:10px; color:var(--muted);}
+.audit-option.unavailable {color:var(--muted);}
+.settings-footer {display:flex; gap:8px; justify-content:flex-end; position:sticky; bottom:-20px; padding:12px 0; background:var(--paper); border-top:1px solid var(--line);}
+.settings-footer .text-button {margin-right:auto;}
+@media(max-width:400px) {.settings-card {padding:14px;} .header {gap:6px;} .header-actions {gap:3px;} .settings-footer {bottom:-14px;}}
+
+.format-results {margin-top:20px;border-top:1px solid var(--line);padding-top:20px;}
+.format-group {background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:12px;}
+.format-group summary {cursor:pointer;font-weight:600;}.format-group summary small {float:right;color:var(--muted);font-weight:400;}
+.format-row {padding:12px 0;border-top:1px solid var(--line);margin-top:10px;overflow-wrap:anywhere;}
+.format-row strong,.format-row > span {display:block;}.format-row > span {font-size:10px;color:var(--muted);}
+.format-row button {font-size:10px;padding:3px 7px;margin:6px 5px 0 0;}.format-row small {display:inline-block;margin-right:8px;color:var(--muted);}
+
+.report-actions {display:flex;align-items:center;gap:10px;margin-bottom:12px;}.report-actions button {color:var(--accent);}.report-actions small {color:var(--muted);font-size:10px;}
+
+/* 文档检查工作台：分类导航与内容分离，保持纸面与墨绿视觉。 */
+.audit-overview {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;}
+.audit-overview button {text-align:left;padding:12px;background:#fafbf7;}.audit-overview strong{display:block;font:26px Georgia,serif;color:var(--accent);}.audit-overview span{font-size:10px;color:var(--muted);}
+.audit-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px;align-items:start;}.audit-content{min-width:0;}.category-sidebar{position:sticky;top:12px;padding-right:16px;border-right:1px solid var(--line);}
+.category-sidebar input,.category-sidebar select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:#fff;margin-bottom:8px;font-size:11px;}
+.category-button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;margin-bottom:5px;background:transparent;border-color:transparent;padding:9px;}.category-button strong{font-size:11px;}.category-button small{font-size:9px;color:var(--muted);white-space:nowrap;}.category-button[aria-current="true"]{background:var(--accent-soft);border-color:#b7cbb9;box-shadow:inset 3px 0 var(--accent);}
+.overview-content > h2{font:600 24px/1.5 "Songti SC",serif;margin:12px 0;letter-spacing:0;}.overview-content > p{color:var(--muted);font-size:12px;max-width:540px;}.overview-card{display:block;width:100%;text-align:left;padding:16px;margin:10px 0;background:#fff;}.overview-card strong{font-size:13px;}.overview-card small{display:block;color:var(--muted);margin-top:5px;}.overview-card .badge{float:right;}.badge{display:inline-block;border-radius:4px;background:#e8eee4;color:#4a6852;padding:2px 6px;font-size:10px;white-space:nowrap;}.badge.attention{background:#f8ecd5;color:#866523;}.badge.fail{background:#faeae3;color:#943e2b;}
+.scan-progress{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;}.scan-progress progress{width:100%;display:block;margin:9px 0;accent-color:var(--accent);}.scan-progress > div{display:flex;gap:8px;align-items:center;justify-content:space-between;}.scan-progress small{color:var(--muted);}.scan-progress button{font-size:10px;white-space:nowrap;}
+.preset-actions{display:flex;gap:7px;margin-bottom:8px;}.preset-actions button{flex:1;padding:7px;font-size:11px;}.rules-editor{margin:14px 0;border-top:1px solid var(--line);padding-top:12px;}.rules-editor summary{font-weight:600;}.rules-editor label{display:block;margin:10px 0;font-size:11px;}.rules-editor input,.rules-editor select{display:block;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;margin-top:5px;}.margin-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:1px solid var(--line);border-radius:8px;}.settings-footer{flex-wrap:wrap;}.settings-footer button{font-size:11px;}
+.format-results{margin:0;padding:0;border:0;}.result-tools{display:flex;gap:8px;margin:12px 0;}.result-tools input{width:100%;min-width:0;}.result-tools input,.result-tools select{padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:11px;}.format-group summary small{float:none;display:block;}.format-row > strong{font-size:12px;}.raw-values{font-size:10px;color:var(--muted);margin-top:6px;}.position-list{margin-top:8px;}.position-list summary{font-size:10px;color:var(--accent);}.result-page{display:flex;align-items:center;justify-content:space-between;margin:12px 0;}.report-actions{flex-wrap:wrap;}.operation-note{font-size:10px;color:var(--muted);margin:12px 0 7px;}
+@media(min-width:1100px){#overviewCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.overview-card{margin:0;}}
+@media(max-width:850px){.workspace{display:block;}.detail-section{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:14px;margin-top:14px;}}
+@media(max-width:640px){.audit-layout{display:block;}.category-sidebar{position:static;border:0;padding:0;}.category-button{background:#fff;border:1px solid var(--line);padding:12px;}.category-button strong{font-size:12px;}.audit-layout.category-open .category-sidebar{display:none;}.audit-layout:not(.category-open) .audit-content{display:none;}.overview-content>h2{font-size:21px;}.audit-overview strong{font-size:24px;}.settings-card{padding:14px;}.settings-footer{bottom:-14px;}#btnBackCategories{display:block;margin-bottom:10px;}}
+
+.font-judgement{grid-column:1/-1;color:var(--accent);font-size:10px;margin-top:6px;}
+
+.recovery-actions{position:relative;margin-left:auto;font-size:10px;color:var(--accent);}.recovery-actions>div{position:absolute;right:0;top:26px;z-index:50;width:180px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 8px 20px #183b2d22;}.recovery-actions button{display:block;width:100%;font-size:10px;margin:3px 0;text-align:left;}
+
+@media(min-width:641px){.category-sidebar{max-height:calc(100vh - 24px);overflow:auto;}}

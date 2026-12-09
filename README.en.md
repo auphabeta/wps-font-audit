@@ -1,8 +1,8 @@
-# WPS Font Audit for macOS
+# WPS Font Audit · macOS and Windows
 
 **Find inconsistent fonts in WPS Writer, locate the text, and consolidate fonts already used in your document.**
 
-[中文说明](README.md) · [Download Mac ZIP](https://github.com/auphabeta/wps-font-audit/releases/latest) · [Report an issue](https://github.com/auphabeta/wps-font-audit/issues/new/choose)
+[中文说明](README.md) · [Download preview ZIPs](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5) · [Report an issue](https://github.com/auphabeta/wps-font-audit/issues/new/choose)
 
 ![Illustrated workflow using fictional data, not a screenshot: inspect font distribution, locate text, and replace a font.](docs/assets/overview.svg)
 
@@ -15,13 +15,17 @@
 - Shows staged replacement progress, elapsed time, and an approximate remaining time for the writing phase.
 - Updates statistics after a successful replacement without scanning the entire document again.
 - Exports a CSV font inventory.
+- Audits size, character formatting, paragraphs, spacing, page setup, sections, page number fields and document metadata.
+- Compares selected attributes against manually entered standards; unspecified items remain informational.
+- Exports offline HTML reports with privacy options and print-to-PDF support.
+- Lists enabled audit categories only; first-time defaults enable font inspection.
 
 Useful when text pasted from multiple sources introduces inconsistent fonts into reports, proposals, or academic documents.
 
 ## Install
 
 1. Install and launch WPS Office for Mac once. Save your documents and quit WPS completely.
-2. Download the **macos.zip** asset from the [latest release](https://github.com/auphabeta/wps-font-audit/releases/latest), rather than GitHub's generated source archive.
+2. Download the **macos.zip** asset from the [latest release](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5), rather than GitHub's generated source archive.
 3. Extract the entire ZIP and run `install.command`. Do not move that file out of the package.
 4. Restart WPS Writer and open the **字体审计** ribbon tab.
 
@@ -31,9 +35,9 @@ If installation fails, the entry script records output and the exit code in `ins
 
 ## Beta status and limits
 
-The primary target is **WPS Writer on macOS**. The repository currently has 46 automated tests. Scanning, navigation, and highlight restoration have Mac test records; native font replacement and compatibility across WPS versions need more validation. Intel Macs have not been validated. No Windows installer is provided.
+The preview targets **WPS Writer on macOS and Windows**. Validation on macOS with a temporary PowerShell 7 runtime passed 84 tests; one Windows-only rollback test awaits native execution. A user reported successful Windows installation. This does not establish full Windows WPS feature compatibility. Native font replacement, expanded audits and compatibility across WPS versions need more validation. Intel Macs have not been validated.
 
-Only the document body is covered; headers, footers, floating text boxes, and comments are excluded. Spreadsheet/presentation scan interfaces remain experimental and do not support font replacement. This is not a missing-font, font-license, or embedded-font extraction tool.
+Font scanning/replacement covers the document body. New audits separately read headers/footers, comments and metadata; floating text boxes, footnotes and endnotes remain outside body-format scanning. Spreadsheet/presentation scan interfaces remain experimental and do not support font replacement. This is not a missing-font, font-license, or embedded-font extraction tool.
 
 **Use a copy first.** Highlighting changes document formatting: clear temporary marks before saving and avoid editing while marks are active. Font replacement can change pagination. Only the latest replacement backup for each document is retained; subsequent text or font edits can prevent safe restoration.
 
@@ -48,3 +52,10 @@ Please [report compatibility issues](https://github.com/auphabeta/wps-font-audit
 If it helps your workflow, a Star makes it easier to find future updates.
 
 Source is public; no open-source license has been specified yet. This is an independent tool, not affiliated with WPS or Kingsoft.
+
+
+### Windows preview
+
+A separate Windows ZIP contains `install.cmd`, `uninstall.cmd`, `diagnose.cmd`, and a standalone Windows PowerShell 5.1 installer. It uses the signed-in user's `%APPDATA%\kingsoft\wps\jsaddons`, preserves other add-ins, backs up registrations and rolls back failed updates. No Node.js or debug server is required. The launcher specifies RemoteSigned for its child PowerShell process only; it does not persist policy changes, terminate WPS or modify OEM/security settings. Group Policy still takes precedence, and downloaded unsigned scripts may require a manual trust decision.
+
+Build with `npm run package:win` on macOS or Windows. Windows WPS compatibility and UI still require native validation. See [Windows installation guide (Chinese)](docs/distribution-windows.md).

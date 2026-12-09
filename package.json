@@ -1,6 +1,6 @@
 {
   "name": "wps-font-audit",
-  "version": "0.2.9",
+  "version": "0.4.0-beta.5",
   "description": "WPS 字体审计：字体统计、逐处定位与可恢复的自选颜色标记",
   "main": "main.js",
   "scripts": {
@@ -15,7 +15,11 @@
     "pretest": "node scripts/sync-version.cjs",
     "preinstall:local": "node scripts/sync-version.cjs",
     "prepackage:mac": "node scripts/sync-version.cjs",
-    "postversion": "node scripts/sync-version.cjs"
+    "postversion": "node scripts/sync-version.cjs",
+    "package:win": "node scripts/package-windows.cjs",
+    "prepackage:win": "node scripts/sync-version.cjs",
+    "package:all": "node scripts/package-all.cjs",
+    "prepackage:all": "node scripts/sync-version.cjs"
   },
   "devDependencies": {
     "wpsjs": "^2.2.3"

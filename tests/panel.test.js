@@ -21,9 +21,11 @@ function panel(storage = new Map(), host = 'wps') {
     async undoFontReplacement(){calls.push({undo:true});return {restored:1};},
     async clearHighlight(){return {cleared:1};}
   }};
-  vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout:uiTimeout,clearTimeout:uiClearTimeout,console});
+  window.DocumentAudit={async scan(){return {documentName:'sample',items:[{key:'size',status:'complete',rows:[{value:'字号: 12',values:{Size:12},count:3,locations:[{start:0,end:4,label:'正文'}],partial:false}]}]};},async locate(){}};
+  vm.runInNewContext(fs.readFileSync('ui/audit-model.js','utf8'),{window});
+  vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout:uiTimeout,clearTimeout:uiClearTimeout,setInterval,clearInterval,console});
   const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(){return {getAttribute:key=>key===attribute?value:null};}}});
-  return {elements,storage,calls,choose,api:window.FontAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
+  return {elements,storage,calls,choose,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
 }
 test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
   const f=panel();
@@ -105,4 +107,104 @@ test('in-page target font picker avoids native select popup and enables replacem
   assert.equal(f.elements.targetFont.value,'宋体');
   assert.equal(f.elements.targetFontTrigger.textContent,'宋体');
   assert.equal(f.elements.btnReplace.disabled,false);
+});
+
+
+test('audit settings persist, gate scan and retain results with a configuration warning', async()=>{
+  const storage = new Map(), f = panel(storage);
+  await f.elements.btnScan.events.click();
+  f.elements.btnSettings.events.click();
+  assert.match(f.elements.auditOptions.innerHTML, /data-audit="size">/);
+  f.elements.auditOptions.events.change({target:{getAttribute:()=> 'font',checked:false}});
+  f.elements.btnSettingsSave.events.click();
+  assert.equal(f.elements.btnScan.disabled,true);
+  assert.match(f.elements.configNotice.textContent,/旧配置/);
+  assert.match(f.elements.fontList.innerHTML,/Arial/);
+  const reopened = panel(storage);
+  assert.equal(reopened.elements.btnScan.disabled,true);
+  reopened.elements.btnSettings.events.click();
+  reopened.elements.btnSettingsDefault.events.click();
+  reopened.elements.btnSettingsCancel.events.click();
+  assert.equal(reopened.elements.btnScan.disabled,true);
+  reopened.elements.btnSettings.events.click();
+  reopened.elements.btnSettingsDefault.events.click();
+  reopened.elements.btnSettingsSave.events.click();
+  assert.equal(reopened.elements.btnScan.disabled,false);
+  await reopened.elements.btnScan.events.click();
+  assert.equal(reopened.elements.configNotice.hidden,true);
+});
+
+test('invalid settings fall back safely and failed persistence leaves settings open',()=>{
+  const storage = new Map([['font-audit-settings-v1','{"version":1,"font":"false"}']]);
+  const f = panel(storage);
+  assert.equal(f.elements.btnScan.disabled,false);
+  f.elements.btnSettings.events.click();
+  storage.set = ()=>{throw Error('quota');};
+  f.elements.btnSettingsSave.events.click();
+  assert.equal(f.elements.settingsPanel.hidden,false);
+  assert.match(f.elements.settingsMessage.textContent,/无法保存/);
+});
+
+test('report export is enabled only after completed scan and invalidated by replacement',async()=>{
+ const f=panel();assert.equal(f.elements.btnReport.disabled,true);
+ await f.elements.btnScan.events.click();assert.equal(f.elements.btnReport.disabled,false);
+ f.choose('fontList','data-font','Arial');f.elements.targetFont.value='宋体';f.elements.targetFont.events.change();f.elements.btnReplace.events.click();
+ await f.elements.btnReplaceConfirm.events.click();assert.equal(f.elements.btnReport.disabled,true);
+});
+
+test('category navigation hides font workspace and renders normalized, searchable format results',async()=>{
+ const f=panel(new Map([['font-audit-settings-v1',JSON.stringify({version:1,font:true,size:true})]]));
+ assert.equal(f.elements.fontWorkspace.hidden,true);
+ await f.elements.btnScan.events.click();
+ assert.equal(f.elements.countDone.textContent,2);
+ f.choose('categoryNav','data-audit-nav','size');assert.equal(f.elements.fontWorkspace.hidden,true);
+ assert.match(f.elements.formatResults.innerHTML,/小四（12 磅）/);assert.match(f.elements.formatResults.innerHTML,/查看原始属性/);
+ f.elements.formatResults.events.input({target:{id:'formatSearch',value:'不匹配',selectionStart:3}});assert.match(f.elements.formatResults.innerHTML,/没有匹配结果/);
+ f.choose('categoryNav','data-audit-nav','font');assert.equal(f.elements.fontWorkspace.hidden,false);assert.equal(f.elements.formatResults.hidden,true);
+});
+test('invalid manual rules do not save and valid allowed alternatives persist for the next scan',async()=>{
+ const f=panel();f.elements.btnSettings.events.click();f.elements.ruleMode.value='rules';f.elements.ruleSizes.value='小四';f.elements.btnSettingsSave.events.click();
+ assert.match(f.elements.settingsMessage.textContent,/允许字号/);assert.equal(f.storage.has('font-audit-settings-v1'),false);
+ f.elements.ruleSizes.value='12, 16';f.elements.ruleFonts.value='宋体';f.elements.btnSettingsSave.events.click();
+ assert.equal(f.elements.settingsPanel.hidden,true);
+ await f.elements.btnScan.events.click();assert.match(f.elements.fontList.innerHTML,/不符合/);
+ const next=panel(f.storage);next.elements.btnSettings.events.click();assert.equal(next.elements.ruleSizes.value,'12, 16');
+});
+test('report dialog defaults to hidden private content and supports cancellation',async()=>{
+ const f=panel();await f.elements.btnScan.events.click();f.elements.btnReport.events.click();
+ assert.equal(f.elements.reportOptions.hidden,false);assert.equal(f.elements.reportIncludeMetadata.checked,false);assert.equal(f.elements.reportIncludeSamples.checked,false);
+ f.elements.btnReportCancel.events.click();assert.equal(f.elements.reportOptions.hidden,true);
+});
+test('format failure retains completed font results and enables an explicitly partial report',async()=>{
+ const f=panel(new Map([['font-audit-settings-v1',JSON.stringify({version:1,font:true,size:true})]]));
+ f.formats.scan=async()=>{throw Error('读取失败');};await f.elements.btnScan.events.click();
+ assert.equal(f.elements.btnReport.disabled,false);assert.match(f.elements.fontList.innerHTML,/Arial/);assert.match(f.elements.status.textContent,/已完成分类已保留/);
+ assert.match(f.elements.categoryNav.innerHTML,/未完成/);
+});
+test('cancel request stops before additional formats and retains the completed font phase',async()=>{
+ const f=panel(new Map([['font-audit-settings-v1',JSON.stringify({version:1,font:true,size:true})]]));
+ const original=f.api.scan;let formatCalls=0;f.api.scan=async()=>{const r=await original();f.elements.btnCancelScan.events.click();return r;};f.formats.scan=async()=>{formatCalls++;};
+ await f.elements.btnScan.events.click();assert.equal(formatCalls,0);assert.match(f.elements.status.textContent,/已取消/);assert.equal(f.elements.btnReport.disabled,false);assert.equal(f.elements.scanProgress.hidden,true);
+});
+
+test('sidebar defaults to font only and never lists disabled audits in navigation or search',()=>{
+ const f=panel();assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="font"/);
+ assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="size"|data-audit-nav="margins"/);
+ f.elements.categorySearch.value='字号';f.elements.categorySearch.events.input();
+ assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="size"/);assert.match(f.elements.categoryNav.innerHTML,/没有匹配项目/);
+ f.choose('categoryNav','data-audit-nav','size');assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="overview" aria-current="true"/);
+});
+test('saved config hides disabled categories immediately and returns from a disabled detail to overview',async()=>{
+ const f=panel(new Map([['font-audit-settings-v1',JSON.stringify({version:1,font:true,size:true})]]));
+ await f.elements.btnScan.events.click();f.choose('categoryNav','data-audit-nav','size');assert.equal(f.elements.formatResults.hidden,false);
+ f.elements.btnSettings.events.click();f.elements.auditOptions.events.change({target:{getAttribute:()=> 'size',checked:false}});f.elements.btnSettingsSave.events.click();
+ assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="size"/);assert.equal(f.elements.formatResults.hidden,true);assert.equal(f.elements.overviewContent.hidden,false);
+ assert.equal(f.elements.btnReport.disabled,false);assert.match(f.elements.configNotice.textContent,/旧配置/);
+ const next=panel(f.storage);assert.match(next.elements.categoryNav.innerHTML,/data-audit-nav="font"/);assert.doesNotMatch(next.elements.categoryNav.innerHTML,/data-audit-nav="size"/);
+});
+test('newly enabled categories appear as pending scan while disabled font stays hidden',async()=>{
+ const f=panel();await f.elements.btnScan.events.click();f.elements.btnSettings.events.click();
+ for(const [key,checked] of [['font',false],['size',true]])f.elements.auditOptions.events.change({target:{getAttribute:()=>key,checked}});
+ f.elements.btnSettingsSave.events.click();
+ assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="font"/);assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="size"[^>]*><strong>字号<\/strong><small>待扫描/);
 });

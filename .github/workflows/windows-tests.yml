@@ -1,0 +1,28 @@
+name: Windows installer and runtime tests
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test using Windows PowerShell 5.1
+        run: npm test
+      - name: Build Windows ZIP
+        run: npm run package:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview-package
+          path: |
+            dist/*-windows.zip
+            dist/*-windows.zip.sha256
