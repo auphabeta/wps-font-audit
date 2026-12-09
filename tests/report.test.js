@@ -63,3 +63,12 @@ test('report verification accepts decoded UTF-8 text, BOM and delayed native rea
  fs.readAsBinaryString=()=>'\xef\xbb\xbf'+saved;await report.save(html,'报告.html',env);
  fs.readAsBinaryString=()=>saved.slice(0,-1);await assert.rejects(report.save(html,'报告.html',env),/预期字节数/);
 });
+
+test('overwrite verification accepts signed-byte bridge representations and independent exact text reads',async()=>{
+ const report=require('../ui/report.js'),html='<html>覆盖报告 😀</html>';let stored='',writes=0;
+ const fs={writeAsBinaryString:(p,b)=>{stored=b;writes++;},readAsBinaryString:()=>Array.from(stored,c=>String.fromCharCode(c.charCodeAt(0)>127?0xff00|c.charCodeAt(0):c.charCodeAt(0))).join('')};
+ const env={Application:{FileDialog:()=>({Show:()=>-1,SelectedItems:{Item:()=>'/tmp/已有报告.html'}}),FileSystem:fs}};
+ await report.save(html,'报告.html',env);assert.equal(writes,1);
+ fs.readAsBinaryString=()=>stored.replace('html','xxxx');fs.ReadFile=()=>html;await report.save(html,'报告.html',env);
+ fs.ReadFile=()=>'<html>旧报告</html>';await assert.rejects(report.save(html,'报告.html',env),/首个差异位置/);
+});

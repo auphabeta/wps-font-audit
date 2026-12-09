@@ -38,6 +38,18 @@
     }
     return bytes.join('');
   }
+  function matchesReadback(actual,binary,html){
+    if(typeof actual!=='string')return false;
+    if(actual===binary||actual.replace(/^\ufeff/,'')===html.replace(/^\ufeff/,'')||actual==='\xef\xbb\xbf'+binary)return true;
+    // 某些原生桥把有符号 8 位字节扩展为 U+FF80–U+FFFF；仅规范化这种明确的字节表示。
+    var bytes=[];
+    for(var i=0;i<actual.length;i++){
+      var code=actual.charCodeAt(i);
+      if(code>255&&code<0xff80)return false;
+      bytes.push(String.fromCharCode(code&255));
+    }
+    var normalized=bytes.join('');return normalized===binary||normalized==='\xef\xbb\xbf'+binary;
+  }
   // WPS 内嵌网页不一定处理 Blob 下载；使用宿主文件选择与文件读写接口确认落盘。
   async function save(html,name,environment){
     var env=environment||root,candidates=[env.Application,env.wps],app=null,fs=null;
@@ -74,14 +86,17 @@
     // 写入调用返回后文件也可能尚未就绪，仅重读，不重复写入。
     for(var attempt=0;attempt<5;attempt++){
       try{actual=await fs.readAsBinaryString(path);}catch(readError){actual=null;}
-      if(typeof actual==='string'){
-        var text=actual.replace(/^\ufeff/,'');
-        verified=actual===binary||text===html.replace(/^\ufeff/,'')||actual==='\xef\xbb\xbf'+binary;
+      verified=matchesReadback(actual,binary,html);
+      if(!verified&&typeof fs.ReadFile==='function'){
+        try{verified=matchesReadback(await fs.ReadFile(path),binary,html);}catch(textReadError){}
       }
       if(verified)break;
       if(attempt<4)await new Promise(function(resolve){setTimeout(resolve,150*(attempt+1));});
     }
-    if(!verified)throw Error('已调用写入，但未能确认文件内容一致：'+path+'。请先检查该文件；读回类型 '+typeof actual+'，长度 '+(typeof actual==='string'?actual.length:'未知')+'，预期字节数 '+binary.length+'。不要据此判断为目录权限问题');
+    if(!verified){
+      var offset=0;if(typeof actual==='string')while(offset<Math.min(actual.length,binary.length)&&actual.charCodeAt(offset)===binary.charCodeAt(offset))offset++;
+      throw Error('已调用写入，但未能确认文件内容一致：'+path+'。请先检查该文件；读回类型 '+typeof actual+'，长度 '+(typeof actual==='string'?actual.length:'未知')+'，预期字节数 '+binary.length+'；首个差异位置 '+offset+'，读回编码 '+(typeof actual==='string'?actual.charCodeAt(offset):'未知')+'，预期编码 '+binary.charCodeAt(offset)+'。');
+    }
     return {path:path};
   }
   root.AuditReport={build:build,save:save};
