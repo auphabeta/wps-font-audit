@@ -2,7 +2,7 @@
 
 **Find inconsistent fonts in WPS Writer, locate the text, and consolidate fonts already used in your document.**
 
-[中文说明](README.md) · [Download preview ZIPs](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5) · [Report an issue](https://github.com/auphabeta/wps-font-audit/issues/new/choose)
+[中文说明](README.md) · [Download preview ZIPs](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.5.0-beta.9) · [Report an issue](https://github.com/auphabeta/wps-font-audit/issues/new/choose)
 
 ![Illustrated workflow using fictional data, not a screenshot: inspect font distribution, locate text, and replace a font.](docs/assets/overview.svg)
 
@@ -25,7 +25,7 @@ Useful when text pasted from multiple sources introduces inconsistent fonts into
 ## Install
 
 1. Install and launch WPS Office for Mac once. Save your documents and quit WPS completely.
-2. Download the **macos.zip** asset from the [latest release](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5), rather than GitHub's generated source archive.
+2. Download the **macos.zip** asset from the [latest release](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.5.0-beta.9), rather than GitHub's generated source archive.
 3. Extract the entire ZIP and run `install.command`. Do not move that file out of the package.
 4. Restart WPS Writer and open the **字体审计** ribbon tab.
 
@@ -60,8 +60,8 @@ A separate Windows ZIP contains `install.cmd`, `uninstall.cmd`, `diagnose.cmd`, 
 
 Build with `npm run package:win` on macOS or Windows. Windows WPS compatibility and UI still require native validation. See [Windows installation guide (Chinese)](docs/distribution-windows.md).
 
-## Source preview: v0.5.0-beta.6
+## Source preview: v0.5.0-beta.9
 
 The source preview adds role-based paragraph/table review, reusable JSON company templates, and explicit repair previews with property backups, undo and rescan. Suspected headings require confirmation; complex objects remain manual. Report export now uses native HTML file saving with readback verification and suffix compatibility. The Mac package includes `reinstall.command` for package validation, unregistering and reinstalling in sequence.
 
-Local regression: 112 passed, one Windows-specific test skipped. New WPS host workflows still require native acceptance testing on both platforms. Published ZIP links above remain at v0.4.0-beta.5; build both current packages with `npm run package:all` on macOS.
+Local regression: 114 passed, one Windows-specific test skipped. New WPS host workflows still require native acceptance testing on both platforms. Both platform ZIPs are available in the v0.5.0-beta.9 prerelease; build both current packages with `npm run package:all` on macOS.

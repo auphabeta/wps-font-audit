@@ -4,16 +4,16 @@
 
 面向 macOS 与 Windows 的 WPS 文字用户：按需启用审计分类，查看格式分布，按人工填写的标准核对，并保留字体标记、替换和恢复功能。
 
-[![Release](https://img.shields.io/github/v/release/auphabeta/wps-font-audit?label=下载版本)](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5)
+[![Release](https://img.shields.io/github/v/release/auphabeta/wps-font-audit?label=下载版本)](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.5.0-beta.9)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-205a45)
 ![Status](https://img.shields.io/badge/status-beta-a47b37)
 [![Stars](https://img.shields.io/github/stars/auphabeta/wps-font-audit?style=social)](https://github.com/auphabeta/wps-font-audit/stargazers)
 
-[下载安装包](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5) · [Mac 安装](docs/distribution-macos.md) · [Windows 安装](docs/distribution-windows.md) · [反馈问题](https://github.com/auphabeta/wps-font-audit/issues/new/choose) · [English](README.en.md)
+[下载安装包](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.5.0-beta.9) · [Mac 安装](docs/distribution-macos.md) · [Windows 安装](docs/distribution-windows.md) · [反馈问题](https://github.com/auphabeta/wps-font-audit/issues/new/choose) · [English](README.en.md)
 
 ![字体审计工作流示意：查看字体分布、定位少量混用字体、替换为文档已有字体。图中为示例数据，非实机截图。](docs/assets/overview.svg)
 
-> 当前源码为 **v0.5.0-beta.7 双平台预览版**，新增角色审查、企业模板和选定格式修复。下方 GitHub 下载链接仍为已发布的 v0.4.0-beta.5；新版尚未发布。Mac 安装流程已有实机记录，用户已反馈 Windows 安装成功；新增审计和不同 WPS 版本仍需继续验收。安装脚本未签名，Mac 包未公证。建议先用文档副本试用。
+> 当前源码为 **v0.5.0-beta.9 双平台预览版**，新增角色审查、企业模板和选定格式修复。提供同版本 Mac 和 Windows 离线安装包。Mac 安装流程已有实机记录，用户已反馈 Windows 安装成功；新增审计和不同 WPS 版本仍需继续验收。安装脚本未签名，Mac 包未公证。建议先用文档副本试用。
 
 ## 你是否遇到过这些情况？
 
@@ -39,7 +39,7 @@
 | 选定格式修复 | 当前值与目标值预览，确认后写入；保留属性恢复记录，支持撤销和修复后重扫 |
 | 人工规范 | 核对允许字体/字号、对齐、行距和页边距；未设标准的项目仅统计 |
 | 扫描进度与取消 | 显示阶段与耗时，可在检查点取消，并保留完整阶段的结果 |
-| 扫描报告 | 离线 HTML，支持打印为 PDF；默认隐藏作者、元信息和文字示例 |
+| 扫描报告 | 离线 HTML 摘要，支持打印为 PDF；仅展示汇总统计，不导出正文、位置和元信息 |
 | CSV 导出 | 导出本次字体检查清单，便于校对与留档 |
 | 内嵌侧栏与离线加载 | 安装后随 WPS 加载，使用时不需要启动终端或本地 Web 服务 |
 
@@ -52,7 +52,7 @@
 **Mac：**
 
 1. 先安装并启动过 Mac 版 WPS Office，保存文档并 **完全退出 WPS（Command + Q）**。
-2. 在 [最新 Release](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.4.0-beta.5) 的 **Assets** 中下载名称以 **macos.zip** 结尾的安装包。不要选择 GitHub 自动生成的 Source code ZIP。
+2. 在 [最新 Release](https://github.com/auphabeta/wps-font-audit/releases/tag/v0.5.0-beta.9) 的 **Assets** 中下载名称以 **macos.zip** 结尾的安装包。不要选择 GitHub 自动生成的 Source code ZIP。
 3. **完整解压**，双击包内的 `install.command`；不要单独移动这个文件。
 4. 安装完成后重新打开 WPS 文字，在功能区点击 **字体审计 → 字体统计与高亮**。
 
@@ -81,7 +81,7 @@
 | 项目 | 当前状态 |
 | --- | --- |
 | macOS + WPS 文字 | 主要支持路径；扫描、定位和原色恢复已有 Mac 实机检查记录 |
-| 自动化验证 | 本次 macOS 回归：113 项通过、1 项 Windows 专属测试跳过；新版角色审查与修复尚待双平台 WPS 实机验收 |
+| 自动化验证 | 本次 macOS 回归：114 项通过、1 项 Windows 专属测试跳过；新版角色审查与修复尚待双平台 WPS 实机验收 |
 | Intel Mac / 其他 WPS 发行版 | 尚未完成兼容性验证 |
 | Windows | 提供独立离线包，用户已反馈安装成功；完整宿主功能与版本兼容仍待验收 |
 | WPS 表格 / 演示 | 保留扫描和定位接口，未实机验收；没有字体替换功能 |

@@ -13,7 +13,8 @@ function panel(storage = new Map(), host = 'wps', reviewApi = null) {
   const uiTimeout=(fn,ms)=>{if(ms===2000){const timer={fn,active:true};dismissTimers.push(timer);return timer;}return setTimeout(fn,ms);};
   const uiClearTimeout=timer=>{if(timer && timer.fn)timer.active=false;else clearTimeout(timer);};
   let scans=0;
-  const document={getElementById:id=>elements[id],body:{classList:{add(){},toggle(){}}}};
+  const bodyClasses=new Set();
+  const document={getElementById:id=>elements[id],body:{classList:{add(c){bodyClasses.add(c);},toggle(c,force){if(force===undefined){if(bodyClasses.has(c))bodyClasses.delete(c);else bodyClasses.add(c);}else if(force)bodyClasses.add(c);else bodyClasses.delete(c);}}}};
   const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{VERSION:require("../package.json").version,
     async scan(){scans++;return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
     async highlightFont(name,options){calls.push({name,index:options.colorIndex});return {applied:1};},
@@ -27,7 +28,7 @@ function panel(storage = new Map(), host = 'wps', reviewApi = null) {
   vm.runInNewContext(fs.readFileSync('ui/audit-model.js','utf8'),{window});
   vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout:uiTimeout,clearTimeout:uiClearTimeout,setInterval,clearInterval,console});
   const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(selector){return selector==='['+attribute+']'?{getAttribute:key=>key===attribute?value:null}:null;}}});
-  return {window,elements,storage,calls,choose,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
+  return {window,elements,storage,calls,choose,bodyClasses,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
 }
 test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
   const f=panel();
@@ -174,7 +175,7 @@ test('invalid manual rules do not save and valid allowed alternatives persist fo
 });
 test('report dialog defaults to hidden private content and supports cancellation',async()=>{
  const f=panel();await f.elements.btnScan.events.click();f.elements.btnReport.events.click();
- assert.equal(f.elements.reportOptions.hidden,false);assert.equal(f.elements.reportIncludeMetadata.checked,false);assert.equal(f.elements.reportIncludeSamples.checked,false);
+ assert.equal(f.elements.reportOptions.hidden,false);assert.equal(f.elements.reportIncludeMetadata,undefined);assert.equal(f.elements.reportIncludeSamples,undefined);
  f.elements.btnReportCancel.events.click();assert.equal(f.elements.reportOptions.hidden,true);
 });
 test('format failure retains completed font results and enables an explicitly partial report',async()=>{
@@ -241,4 +242,47 @@ test('report export shows save, cancellation and failure outcomes inside its dia
  await f.elements.btnReportDownload.events.click();assert.match(f.elements.reportMessage.textContent,/已取消/);assert.equal(f.elements.reportOptions.hidden,false);
  f.window.AuditReport.save=async()=>{throw Error('无权限');};await f.elements.btnReportDownload.events.click();assert.match(f.elements.reportMessage.textContent,/无权限/);assert.equal(f.elements.btnReportDownload.disabled,false);
  f.window.AuditReport.save=async()=>({path:'/tmp/报告.html'});await f.elements.btnReportDownload.events.click();assert.equal(f.elements.reportOptions.hidden,true);assert.match(f.elements.status.textContent,/已保存至.*报告.html/);
+});
+
+test('window skin switcher updates body theme class, persists preference and rejects unknown themes',()=>{
+  const storage=new Map(), f=panel(storage);
+  assert.equal(f.bodyClasses.has('theme-paper'),true);
+  assert.equal(f.elements.themeMenu.hidden,true);
+  f.elements.btnTheme.events.click();
+  assert.equal(f.elements.themeMenu.hidden,false);
+  f.choose('themeMenu','data-theme','dark');
+  assert.equal(f.elements.themeMenu.hidden,true);
+  assert.equal(f.bodyClasses.has('theme-dark'),true);
+  assert.equal(f.bodyClasses.has('theme-paper'),false);
+  assert.equal(storage.get('font-audit-theme-v1'),'dark');
+  const reopened=panel(storage);
+  assert.equal(reopened.bodyClasses.has('theme-dark'),true);
+  const invalid=panel(new Map([['font-audit-theme-v1','neon']]));
+  assert.equal(invalid.bodyClasses.has('theme-paper'),true);
+});
+
+test('settings dialog switches cleanly across three tabs and keeps valid alignment options',()=>{
+  const html=fs.readFileSync('ui/panel.html','utf8');
+  assert.match(html,/<option value="">不限制<\/option>\s*<option value="0">左对齐<\/option>/);
+  const f=panel();
+  f.elements.btnSettings.events.click();
+  assert.equal(f.elements.tabChecks.hidden,false);
+  assert.equal(f.elements.tabGlobal.hidden,true);
+  assert.equal(f.elements.tabRoles.hidden,true);
+  f.choose('settingsTabs','data-settings-tab','global');
+  assert.equal(f.elements.tabChecks.hidden,true);
+  assert.equal(f.elements.tabGlobal.hidden,false);
+  f.choose('settingsTabs','data-settings-tab','roles');
+  assert.equal(f.elements.tabRoles.hidden,false);
+  assert.equal(f.elements.tabGlobal.hidden,true);
+  f.elements.btnSettingsCancel.events.click();
+  f.elements.btnSettings.events.click();
+  assert.equal(f.elements.tabChecks.hidden,false);
+});
+
+test('single-category scan opens font workspace directly without staying on overview',async()=>{
+  const f=panel();
+  await f.elements.btnScan.events.click();
+  assert.equal(f.elements.fontWorkspace.hidden,false);
+  assert.equal(f.elements.overviewContent.hidden,true);
 });

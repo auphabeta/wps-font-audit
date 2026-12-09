@@ -3,9 +3,64 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','reportIncludeMetadata','reportIncludeSamples','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['btnTheme','themeMenu','settingsTabs','tabChecks','tabGlobal','tabRoles','reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
+  var themes = [['paper','纸墨绿'],['slate','青瓷蓝'],['warm','暖宣纸'],['dark','深砚夜']];
+  var themeKey = 'font-audit-theme-v1';
+  var currentTheme = 'paper';
+  try {
+    var savedTheme = window.localStorage.getItem(themeKey);
+    if (themes.some(function (t) { return t[0] === savedTheme; })) currentTheme = savedTheme;
+  } catch (e) {}
+  function closeThemeMenu() {
+    els.themeMenu.hidden = true;
+    if (typeof els.btnTheme.setAttribute === 'function') els.btnTheme.setAttribute('aria-expanded', 'false');
+  }
+  function applyTheme(themeId, persist) {
+    var found = themes.find(function (t) { return t[0] === themeId; });
+    if (!found) return;
+    currentTheme = found[0];
+    themes.forEach(function (t) { document.body.classList.toggle('theme-' + t[0], t[0] === currentTheme); });
+    els.btnTheme.title = '切换窗体皮肤（当前：' + found[1] + '）';
+    if (typeof els.themeMenu.querySelectorAll === 'function') {
+      var opts = els.themeMenu.querySelectorAll('[data-theme]');
+      for (var i = 0; i < opts.length; i++) {
+        opts[i].setAttribute('aria-checked', String(opts[i].getAttribute('data-theme') === currentTheme));
+      }
+    }
+    if (persist) {
+      try { window.localStorage.setItem(themeKey, currentTheme); } catch (e) {}
+    }
+  }
+  applyTheme(currentTheme, false);
+  closeThemeMenu();
+  els.btnTheme.addEventListener('click', function () {
+    var opening = els.themeMenu.hidden;
+    els.themeMenu.hidden = !opening;
+    if (typeof els.btnTheme.setAttribute === 'function') els.btnTheme.setAttribute('aria-expanded', String(opening));
+  });
+  els.themeMenu.addEventListener('click', function (event) {
+    var option = event.target.closest('[data-theme]');
+    if (!option) return;
+    applyTheme(option.getAttribute('data-theme'), true);
+    closeThemeMenu();
+  });
+  function selectSettingsTab(tab) {
+    var panes = {checks: els.tabChecks, global: els.tabGlobal, roles: els.tabRoles};
+    if (!panes[tab]) tab = 'checks';
+    Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== tab; });
+    if (typeof els.settingsTabs.querySelectorAll === 'function') {
+      var tabs = els.settingsTabs.querySelectorAll('[data-settings-tab]');
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].setAttribute('aria-selected', String(tabs[i].getAttribute('data-settings-tab') === tab));
+      }
+    }
+  }
+  els.settingsTabs.addEventListener('click', function (event) {
+    var tab = event.target.closest('[data-settings-tab]');
+    if (tab) selectSettingsTab(tab.getAttribute('data-settings-tab'));
+  });
   document.getElementById('pluginVersion').textContent = window.FontAudit && window.FontAudit.VERSION ? 'v' + window.FontAudit.VERSION : '版本未知';
   var model=window.AuditModel,reviewModel=window.WordReviewRules;
   var reviewTemplate=reviewModel.normalize({}),draftTemplate=null,editingRole='body',reviewResult=null,reviewOverrides={},reviewSelection={},formatFixToken=null;
@@ -80,6 +135,8 @@
     if (state.busy) return;
     settingsReturn = document.activeElement;
     closeTargetMenu();
+    closeThemeMenu();
+    selectSettingsTab('checks');
     draft = Object.assign({},config);draftTemplate=reviewModel.normalize(reviewTemplate);renderSettings();fillRuleInputs(ruleInput);fillTemplateInputs();renderTemplateOptions();
     els.settingsMessage.textContent = '新增审计仅支持文字；完整检查耗时较长。未填写规范的项目仅统计。';
     els.settingsPanel.hidden = false;
@@ -330,6 +387,8 @@
       var standard={};auditKeys.forEach(function(k){if(k!=='font'&&reviewModel.keys.indexOf(k)<0&&config[k])standard[k]=true;});if(Object.keys(standard).length){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(standard,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
       if(reviewModel.keys.some(function(k){return config[k];})){updateScanProgress('正在进行结构与角色审查',null);reviewResult=await window.DocumentReview.scan(config,session.reviewTemplate,{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result,requireFormatSnapshot:!!formatResult&&formatResult.items.length>0,onProgress:function(message){updateScanProgress(message,null);}});mergeReviewResult();}
       stopCheck();captureReport();
+      var enabledKeys=auditKeys.filter(function(k){return config[k];});
+      if(activeAudit==='overview'&&enabledKeys.length===1){activeAudit=enabledKeys[0];renderNavigation();renderFormats();}
       if(formatResult)els.documentName.textContent=formatResult.documentName;
       status(state.result&&state.result.warnings.length?state.result.warnings.join(' '):'扫描完成。按分类查看结果；未配置规范的项目仅统计。','success');
       return true;
@@ -383,7 +442,7 @@
     try {
       els.reportMessage.textContent='正在打开报告保存窗口，请选择保存位置…';
       status(els.reportMessage.textContent);
-      var html=window.AuditReport.build(reportSnapshot,{includeMetadata:els.reportIncludeMetadata.checked,includeSamples:els.reportIncludeSamples.checked});
+      var html=window.AuditReport.build(reportSnapshot);
       var name='文档扫描报告-'+String(reportSnapshot.documentName||'未命名文档').replace(/\.(?:docx?|wps)$/i,'').replace(/[\\/:*?"<>|]/g,'_')+'.html';
       var saved=await window.AuditReport.save(html,name);
       if(saved.cancelled){els.reportMessage.textContent='已取消保存报告，可重新选择保存位置。';status(els.reportMessage.textContent);return;}
@@ -392,7 +451,7 @@
     } catch(e){els.reportMessage.textContent='报告导出失败：'+(e.message||String(e));status(els.reportMessage.textContent,'error');}
     finally{els.btnReportDownload.disabled=false;}
   }
-  els.btnReport.addEventListener('click',function(){if(!reportSnapshot||state.busy)return;els.reportIncludeMetadata.checked=false;els.reportIncludeSamples.checked=false;els.reportMessage.textContent='点击另存为，选择保存位置。仅在文件写入并校验后显示保存成功。';els.reportOptions.hidden=false;if(els.reportOptionsCard.focus)els.reportOptionsCard.focus();});
+  els.btnReport.addEventListener('click',function(){if(!reportSnapshot||state.busy)return;els.reportMessage.textContent='点击另存为，选择保存位置。仅在文件写入并校验后显示保存成功。';els.reportOptions.hidden=false;if(els.reportOptionsCard.focus)els.reportOptionsCard.focus();});
   els.btnReportCancel.addEventListener('click',function(){els.reportOptions.hidden=true;if(els.btnReport.focus)els.btnReport.focus();});
   els.btnReportDownload.addEventListener('click',exportReport);
   function csvCell(value) {
@@ -471,9 +530,12 @@
   });
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('click', function (event) {
-      if (els.targetFontMenu.hidden) return;
-      if (event.target && typeof event.target.closest === 'function' && event.target.closest('.font-picker')) return;
-      closeTargetMenu();
+      if (!els.targetFontMenu.hidden && !(event.target && typeof event.target.closest === 'function' && event.target.closest('.font-picker'))) {
+        closeTargetMenu();
+      }
+      if (!els.themeMenu.hidden && !(event.target && typeof event.target.closest === 'function' && event.target.closest('.theme-picker'))) {
+        closeThemeMenu();
+      }
     });
   }
   els.btnReplace.addEventListener('click', function () {
@@ -501,13 +563,14 @@
     if (!els.settingsPanel.hidden) {
       if (event.key === 'Escape') {event.preventDefault(); closeSettings();}
       if (event.key === 'Tab' && els.settingsCard.querySelectorAll) {
-        var focusable = Array.prototype.slice.call(els.settingsCard.querySelectorAll('button:not(:disabled), input:not(:disabled)'));
+        var focusable = Array.prototype.slice.call(els.settingsCard.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary')).filter(function (el) { return el.offsetParent !== null; });
         var first = focusable[0], last = focusable[focusable.length - 1];
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === els.settingsCard)) {event.preventDefault(); last.focus();}
-        else if (!event.shiftKey && (document.activeElement === last || document.activeElement === els.settingsCard)) {event.preventDefault(); first.focus();}
+        if (first && event.shiftKey && (document.activeElement === first || document.activeElement === els.settingsCard)) {event.preventDefault(); last.focus();}
+        else if (first && !event.shiftKey && (document.activeElement === last || document.activeElement === els.settingsCard)) {event.preventDefault(); first.focus();}
       }
       return;
     }
+    if (event.key === 'Escape' && !els.themeMenu.hidden) { closeThemeMenu(); return; }
     if (event.key === 'Escape' && !els.targetFontMenu.hidden) { closeTargetMenu(); return; }
     if (els.replaceProgress.hidden) return;
     if (event.key === 'Escape' && !state.busy) {event.preventDefault(); hideProgress();}
@@ -554,7 +617,7 @@
       els.btnDismissProgress.hidden = false;
       els.replaceProgressDetail.textContent += ' 此提示将在 2 秒后自动关闭。';
       dismissProgressTimer = setTimeout(hideProgress, 2000);
-      status('已将“' + info.source + '”的 ' + info.replaced + ' 处片段替换为“' + info.target + '”。可在“扫描范围与恢复”中撤销上次替换。', 'success');
+      status('已将“' + info.source + '”的 ' + info.replaced + ' 处片段替换为“' + info.target + '”。可在顶部“恢复 / 撤销”中撤销上次替换。', 'success');
     } catch (e) {
       els.btnDismissProgress.hidden = false;
       els.replaceProgress.className = 'replacement-progress error';

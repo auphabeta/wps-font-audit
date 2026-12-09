@@ -2,34 +2,23 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {build}=require('../ui/report.js');
 function data(){return {documentName:'文档<script>alert(1)</script>.docx',scannedAt:'2026/12/9 12:00',version:'0.3.1',checks:[{key:'font',name:'字体',enabled:true},{key:'size',name:'字号',enabled:true},{key:'comments',name:'批注',enabled:false},{key:'author',name:'作者',enabled:true}],fonts:{totalCharacters:10,totalLocations:2,warnings:['范围不完整'],fonts:[{name:'宋体',characters:10,occurrences:2,samples:['<img src=x onerror=alert(1)>']}]},formats:{items:[{key:'size',status:'complete',rows:[{value:'字号: 12',count:2,partial:false,locations:[{label:'正文字符 0–5',start:0,end:5}]}]},{key:'author',status:'partial',rows:[]}]}};}
-test('report includes scan scope, counts, incomplete reads, locations and print support',()=>{
- const html=build(data(),{includeMetadata:true,includeSamples:true});for(const value of ['未启用','未检查','无法读取','10 个字符','100.00%','字号: 12','字符 0–5','范围不完整','window.print()','@media print','扫描完成时间'])assert.ok(html.includes(value),value);
- assert.match(html,/<meta http-equiv="Content-Security-Policy"/);assert.doesNotMatch(html,/<link|<script src|<img /);
+test('summary report includes aggregate counts, scope, status and print support',()=>{
+ const html=build(data());for(const value of ['汇总摘要','未启用','未检查','10 个字符','100.00%','window.print()','@media print','扫描完成时间','审计分类汇总'])assert.ok(html.includes(value),value);
+ assert.doesNotMatch(html,/字号: 12|字符 0–5|<script src|<img /);assert.match(html,/&lt;script&gt;alert/);
 });
-test('all document supplied strings are escaped as inert report text',()=>{
- const html=build(data(),{includeMetadata:true,includeSamples:true});assert.doesNotMatch(html,/<script>alert|<img src/);
- assert.match(html,/&lt;script&gt;alert/);assert.match(html,/&lt;img src=x/);
+test('summary never serializes private details even when legacy options request them',()=>{
+ const d=data();d.formats.items.push({key:'comments',status:'complete',rows:[{value:'秘密正文-ABC',count:1,locations:[{label:'私密位置',start:0,end:4}]}]});
+ d.formats.items[1].rows=[{value:'作者私密姓名',locations:[],count:1}];
+ d.reviewSummary={summary:{paragraphs:1,suspects:0,ignored:0},coverage:{tableCells:0,missing:['敏感范围描述']},template:{name:'秘密模板',roles:{}},overrides:{'私密角色位置':'body'}};
+ const html=build(d,{includeMetadata:true,includeSamples:true});assert.doesNotMatch(html,/作者私密姓名|秘密正文-ABC|私密位置|私密角色位置|秘密模板|敏感范围描述|&lt;img src=x|confirmedRoles/);assert.match(html,/角色审查汇总/);
 });
-test('format-only reports never invent font results or mark failed reads as absent findings',()=>{
- const d=data();d.fonts=null;d.checks[0].enabled=false;const html=build(d,{includeMetadata:true,includeSamples:true});
- assert.doesNotMatch(html,/<h2>字体统计/);assert.match(html,/未获取到结果，需人工确认/);
+test('partial and format-only summaries do not invent font results or overall passes',()=>{
+ const d=data();d.fonts=null;d.checks[0].enabled=false;d.incomplete='秘密失败细节';
+ const html=build(d);assert.doesNotMatch(html,/<h2>字体汇总|秘密失败细节/);assert.match(html,/未完整完成|无法读取/);assert.match(html,/不代表文档符合规范/);
 });
-
-test('privacy options remove metadata and samples from actual exported HTML',()=>{
- const d=data();d.formats.items.push({key:'comments',status:'complete',rows:[{value:'秘密正文-ABC',count:1,locations:[{label:'第 1 项',start:0,end:4}],partial:false}]});
- d.formats.items.find(i=>i.key==='author').rows=[{value:'作者私密姓名',count:1,locations:[],partial:false}];
- const html=build(d);assert.doesNotMatch(html,/作者私密姓名|秘密正文-ABC|&lt;img src=x/);assert.match(html,/内容已隐藏/);
- assert.match(build(d,{includeMetadata:true,includeSamples:true}),/作者私密姓名|秘密正文-ABC/);
-});
-test('partial report records failure reason and manual standards without a global pass claim',()=>{
- const d=data();d.incomplete='扫描已取消';d.rules=require('../ui/audit-model.js').parseRules({mode:'rules',sizes:'16'});d.formats.items[0].rows[0].values={Size:12};
- const html=build(d);assert.match(html,/扫描已取消/);assert.match(html,/需关注的规范差异/);assert.match(html,/不符合/);assert.match(html,/允许字号：16/);
-});
-
-test('role review report preserves current-target evidence, coverage and template without executing supplied text',()=>{
- const d=data();d.checks.push({key:'paragraphRoles',name:'段落角色与规范',enabled:true});d.formats.items.push({key:'paragraphRoles',status:'complete',rows:[{value:'第 1 段 · 字号 14 → 12',count:1,locations:[{start:0,end:6,label:'第 1 段'}],review:{current:'14 磅',expected:'12 磅',status:'不符合'},partial:false}]});
- d.reviewSummary={summary:{paragraphs:1,suspects:0,ignored:0},coverage:{tableCells:0,runs:1,missing:['文本框未检查'],scope:'正文'},template:{name:'<script>bad</script>',mode:'rules',roles:{body:{sizes:[12]}}},overrides:{'0:6':'body'}};
- const html=build(d);assert.match(html,/结构与角色审查/);assert.match(html,/14 磅 → 12 磅/);assert.match(html,/文本框未检查/);assert.match(html,/confirmedRoles/);assert.doesNotMatch(html,/<script>bad/);
+test('summary counts rule mismatches without exporting current-target evidence',()=>{
+ const d=data();d.rules=require('../ui/audit-model.js').parseRules({mode:'rules',sizes:'16'});d.formats.items[0].rows[0].values={Size:12};
+ const html=build(d);assert.match(html,/按人工规范核对/);assert.match(html,/不符合条目/);assert.doesNotMatch(html,/字号: 12|允许字号：16|正文字符/);
 });
 
 test('native report save verifies disk contents, cancellation and unsupported hosts',async()=>{
