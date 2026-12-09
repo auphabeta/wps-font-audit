@@ -88,3 +88,32 @@ test('section-based paper and margin locations select a non-empty range and scro
  }
  assert.deepEqual(calls,[['scroll',0,1,true],['activate'],['refresh'],['scroll',0,1,true],['activate'],['refresh']]);
 });
+
+test('replaceFormat updates size, color and hidden ranges with readback, persistence and undo',async()=>{
+ const store=new Map();
+ const sizes=[12,12,14,14], colors=[255,255,-16777216,-16777216], hiddens=[0,0,-1,-1];
+ const readArr=(arr,a,b)=>arr.slice(a,b).every(x=>x===arr[a])?arr[a]:9999999;
+ const range=(a,b)=>({Start:a,End:b,Text:'ABCD'.slice(a,b),Font:{
+  get Size(){return readArr(sizes,a,b);},set Size(v){for(let i=a;i<b;i++)sizes[i]=v;},
+  get Color(){return readArr(colors,a,b);},set Color(v){for(let i=a;i<b;i++)colors[i]=v;},
+  get Hidden(){return readArr(hiddens,a,b);},set Hidden(v){for(let i=a;i<b;i++)hiddens[i]=v;}
+ }});
+ const doc={Name:'test',FullName:'/test',Content:{Start:0,End:4,Text:'ABCD'},Range:range};
+ const app={ActiveDocument:doc,ScreenRefresh(){}};
+ const ctx={Application:app,setTimeout,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+ vm.runInNewContext(fs.readFileSync('js/font-audit-core.js','utf8'),ctx);
+
+ await ctx.DocumentAudit.scan({size:true,color:true,hidden:true});
+ const sz=await ctx.DocumentAudit.replaceFormat('size','字号（磅）: 14',12);
+ assert.equal(sz.replaced,1);assert.deepEqual(sizes,[12,12,12,12]);
+ await ctx.DocumentAudit.undoFormatReplacement();
+ assert.deepEqual(sizes,[12,12,14,14]);
+
+ await ctx.DocumentAudit.scan({color:true,hidden:true});
+ const cl=await ctx.DocumentAudit.replaceFormat('color','颜色值: 255',-16777216);
+ assert.equal(cl.replaced,1);assert.deepEqual(colors,[-16777216,-16777216,-16777216,-16777216]);
+ const hd=await ctx.DocumentAudit.replaceFormat('hidden','隐藏: 是',0);
+ assert.equal(hd.replaced,1);assert.deepEqual(hiddens,[0,0,0,0]);
+ await ctx.DocumentAudit.undoFormatReplacement();
+ assert.deepEqual(hiddens,[0,0,-1,-1]);
+});

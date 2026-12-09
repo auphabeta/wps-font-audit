@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.5.0-beta.10';
+  var VERSION = '0.5.0-beta.11';
   var CHUNK_SIZE = 4096;
   var MAX_WORD_CHUNK = 32768;
   var MAX_EXCEL_CELLS = 20000;
@@ -1011,6 +1011,9 @@
 
   // 格式审计仅只读；结果记录缺失接口，绝不把读取失败当作合格。
   var auditOwner = null;
+  var auditRanges = {};
+  var ATTR_REPLACEMENT_KEY = 'font-audit-attr-replacement-v1';
+  var attrReplaceProps = {size:'Size', color:'Color', hidden:'Hidden'};
   var auditFields = {
     size:['字号',['Size']], color:['文字颜色',['Color']], emphasis:['粗体 / 斜体 / 下划线',['Bold','Italic','Underline']], spacing:['字符间距',['Spacing']], hidden:['隐藏文字',['Hidden']],
     alignment:['对齐方式',['Alignment']], lineSpacing:['行距',['LineSpacingRule','LineSpacing']], paragraphSpacing:['段前 / 段后',['SpaceBefore','SpaceAfter']], indent:['缩进',['FirstLineIndent','LeftIndent','RightIndent']],
@@ -1019,6 +1022,9 @@
   var fieldLabels = {Value:'值',text:'内容',detail:'对象信息',linked:'链接前节',PAGE:'PAGE 页码字段数',RestartNumberingAtSection:'每节重新编号',StartingNumber:'起始编号',Size:'字号（磅）',Color:'颜色值',Bold:'粗体',Italic:'斜体',Underline:'下划线',Spacing:'间距（磅）',Hidden:'隐藏',Alignment:'对齐',LineSpacingRule:'行距类型',LineSpacing:'行距（磅）',SpaceBefore:'段前（磅）',SpaceAfter:'段后（磅）',FirstLineIndent:'首行（磅；负数为悬挂）',LeftIndent:'左缩进（磅）',RightIndent:'右缩进（磅）',PageWidth:'宽（磅）',PageHeight:'高（磅）',Orientation:'方向',TopMargin:'上（磅）',BottomMargin:'下（磅）',LeftMargin:'左（磅）',RightMargin:'右（磅）',SectionStart:'分节类型'};
   function isTriFalse(value) {
     return value === false || value === 0 || value === '0' || value === 'false';
+  }
+  function isTriTrue(value) {
+    return value === true || value === -1 || value === 1 || value === '-1' || value === '1' || value === 'true';
   }
   function auditValue(key,value) {
     if (value === null || value === undefined || Math.abs(Number(value)) === 9999999) return '无法读取';
@@ -1031,6 +1037,7 @@
   async function scanFormats(config, progress, options) {
     var opts=options||{}, completed=[];
     auditOwner=null;
+    auditRanges={};
     var app=getApp(), doc=await g(app,'ActiveDocument');
     if (!doc) throw Error('格式审计目前仅支持 WPS 文字，请先打开文字文档。');
     var before=await documentInfo(app,'wps'), rows={}, unavailable={};
@@ -1043,6 +1050,13 @@
       var text=values.join(' · '), existing=rows[key].find(function(r){return r.value===text;});
       if(existing){existing.count++;if(existing.locations.length<100)existing.locations.push({start:range.start,end:range.end,label:label});}
       else rows[key].push({value:text,count:1,locations:[{start:range.start,end:range.end,label:label}],partial:missing,values:raw});
+      if(attrReplaceProps[key]&&!missing&&Number.isFinite(range.start)&&Number.isFinite(range.end)&&range.end>range.start){
+        if(!auditRanges[key])auditRanges[key]=Object.create(null);
+        if(!auditRanges[key][text])auditRanges[key][text]=[];
+        var bucket=auditRanges[key][text], last=bucket.length?bucket[bucket.length-1]:null;
+        if(last&&last.end===range.start)last.end=range.end;
+        else bucket.push({start:range.start,end:range.end});
+      }
     }
     function complete(keys){keys.forEach(function(k){if(completed.indexOf(k)<0)completed.push(k);});}
     function result(){return {documentName:before.name,items:completed.map(function(key){return {key:key,rows:rows[key],status:unavailable[key]?'partial':'complete'};})};}
@@ -1127,10 +1141,133 @@
     await call(current.doc,'Activate',[]);
     await call(app,'ScreenRefresh',[]);
   }
-  global.DocumentAudit={scan:scanFormats,locate:locateFormat};
+  function readAttrReplacements(){
+    try{return JSON.parse(global.localStorage.getItem(ATTR_REPLACEMENT_KEY)||'[]');}
+    catch(e){throw Error('无法读取属性替换备份。');}
+  }
+  function writeAttrReplacement(identity,record){
+    var records=readAttrReplacements().filter(function(item){return item.identity!==identity;});
+    if(record)records.push(record);
+    if(records.length)global.localStorage.setItem(ATTR_REPLACEMENT_KEY,JSON.stringify(records));
+    else global.localStorage.removeItem(ATTR_REPLACEMENT_KEY);
+  }
+  function sameAttrValue(prop,a,b){
+    if(prop==='Size')return Number.isFinite(Number(a))&&Number.isFinite(Number(b))&&Math.abs(Number(a)-Number(b))<0.05;
+    if(prop==='Color')return Number.isFinite(Number(a))&&Number.isFinite(Number(b))&&Number(a)===Number(b);
+    if(prop==='Hidden')return isTriFalse(b)?isTriFalse(a):isTriTrue(b)?isTriTrue(a):false;
+    return a===b;
+  }
+  async function writeAttrRange(doc,start,end,prop,value){
+    try{
+      var range=await call(doc,'Range',[start,end]), font=await g(range,'Font');
+      if(!font)return false;
+      font[prop]=value;
+      var fresh=await g(await g(await call(doc,'Range',[start,end]),'Font'),prop);
+      return sameAttrValue(prop,fresh,value);
+    }catch(e){return false;}
+  }
+  async function replaceFormat(key,sourceValue,desiredValue,options){
+    var prop=attrReplaceProps[key];
+    if(!prop)throw Error('当前检查项暂不支持批量替换。');
+    var progress=replacementProgress(options);
+    await progress('prepare',0,1,true);
+    var targetVal;
+    if(key==='size'){
+      targetVal=Number(desiredValue);
+      if(!Number.isFinite(targetVal)||targetVal<0.5||targetVal>200)throw Error('请输入 0.5–200 之间的有效字号磅值。');
+    }else if(key==='color'){
+      if(desiredValue===null||desiredValue===undefined||desiredValue==='')throw Error('请选择有效的目标颜色。');
+      targetVal=Number(desiredValue);
+      if(!Number.isFinite(targetVal)||Math.abs(targetVal)===9999999)throw Error('请选择有效的目标颜色。');
+    }else if(key==='hidden'){
+      targetVal=0;
+    }
+    if(!auditOwner)throw Error('请先扫描当前文档。');
+    var app=getApp(), current=await documentInfo(app,'wps');
+    if(current.identity!==auditOwner.identity||current.fingerprint!==auditOwner.fingerprint){
+      var changed=Error('文档已切换或正文已变化，请重新扫描。');changed.code='DOCUMENT_CHANGED';throw changed;
+    }
+    var ranges=auditRanges[key]&&auditRanges[key][sourceValue]?auditRanges[key][sourceValue].slice():[];
+    if(!ranges.length)throw Error('没有可替换的匹配范围，请重新扫描。');
+    var targetText=(fieldLabels[prop]||prop)+': '+auditValue(prop,targetVal);
+    if(key!=='hidden'&&targetText===sourceValue)throw Error('目标值与当前值相同。');
+    var items=[];
+    for(var i=0;i<ranges.length;i++){
+      await progress('validate',i,ranges.length,i===0);
+      var r=ranges[i], curVal=await g(await g(await call(current.doc,'Range',[r.start,r.end]),'Font'),prop);
+      var curText=(fieldLabels[prop]||prop)+': '+auditValue(prop,curVal);
+      if(curText!==sourceValue)throw Error('匹配区域的格式已被修改，未执行替换，请重新扫描。');
+      items.push({start:r.start,end:r.end,oldValue:curVal});
+    }
+    await progress('validate',ranges.length,ranges.length,true);
+    await progress('clear',0,1,true);
+    await clearHighlight({onWork:function(done,total){return progress('clear',done,total);}});
+    await progress('clear',1,1,true);
+    var record={identity:current.identity,fingerprint:current.fingerprint,key:key,prop:prop,sourceValue:sourceValue,targetValue:targetVal,items:items};
+    var previous=readAttrReplacements().find(function(item){return item.identity===current.identity;});
+    await progress('persist',0,1,true);
+    try{writeAttrReplacement(current.identity,record);}
+    catch(e){throw Error('无法保存属性替换备份，未修改文档。');}
+    await progress('replace',0,items.length,true);
+    var failed=false;
+    for(var k=0;k<items.length;k++){
+      if(!await writeAttrRange(current.doc,items[k].start,items[k].end,prop,targetVal)){failed=true;break;}
+      await progress('replace',k+1,items.length,k+1===items.length);
+    }
+    if(failed){
+      auditOwner=null;auditRanges={};
+      var restored=true;
+      await progress('rollback',0,items.length,true);
+      for(var rb=items.length-1;rb>=0;rb--){
+        if(!await writeAttrRange(current.doc,items[rb].start,items[rb].end,prop,items[rb].oldValue))restored=false;
+        await progress('rollback',items.length-rb,items.length,rb===0);
+      }
+      if(restored)writeAttrReplacement(current.identity,previous);
+      throw Error(restored?'属性替换未通过读回验证，已恢复原格式，请重新扫描。':'部分格式未恢复，备份已保留，请点击“撤销上次属性替换”重试。');
+    }
+    await progress('finish',0,1,true);
+    await call(app,'ScreenRefresh',[]);
+    delete auditRanges[key][sourceValue];
+    if(key!=='hidden'){
+      if(!auditRanges[key][targetText])auditRanges[key][targetText]=[];
+      auditRanges[key][targetText]=auditRanges[key][targetText].concat(ranges).sort(function(a,b){return a.start-b.start;});
+    }
+    await progress('complete',1,1,true);
+    var targetRaw={};targetRaw[prop]=targetVal;
+    return {key:key,prop:prop,replaced:items.length,sourceValue:sourceValue,targetText:targetText,targetRaw:targetRaw};
+  }
+  async function undoFormatReplacement(){
+    var app=getApp(), host=await detectHost(app);
+    if(host!=='wps')throw Error('属性替换撤销目前支持 WPS 文字正文。');
+    var info=await documentInfo(app,host);
+    var record=readAttrReplacements().find(function(item){return item.identity===info.identity;});
+    if(!record)throw Error('当前文件没有可撤销的属性替换。');
+    if(record.fingerprint!==info.fingerprint)throw Error('正文已编辑，不能按旧位置撤销，请先撤销正文编辑。');
+    for(var i=0;i<record.items.length;i++){
+      var item=record.items[i], cur=await g(await g(await call(info.doc,'Range',[item.start,item.end]),'Font'),record.prop);
+      if(!sameAttrValue(record.prop,cur,record.targetValue)&&!sameAttrValue(record.prop,cur,item.oldValue)){
+        throw Error('替换后格式已被手动修改，无法安全撤销。');
+      }
+    }
+    await clearHighlight();
+    var remaining=[];
+    for(var j=record.items.length-1;j>=0;j--){
+      var entry=record.items[j];
+      if(!await writeAttrRange(info.doc,entry.start,entry.end,record.prop,entry.oldValue))remaining.unshift(entry);
+    }
+    auditOwner=null;auditRanges={};
+    if(remaining.length){
+      record.items=remaining;writeAttrReplacement(info.identity,record);
+      throw Error('仍有 '+remaining.length+' 处格式未恢复，备份已保留，可重试撤销。');
+    }
+    writeAttrReplacement(info.identity,null);
+    await call(app,'ScreenRefresh',[]);
+    return {restored:record.items.length,key:record.key};
+  }
+  global.DocumentAudit={scan:scanFormats,locate:locateFormat,replaceFormat:replaceFormat,undoFormatReplacement:undoFormatReplacement};
   if (typeof global.createDocumentReview === 'function') global.DocumentReview=global.createDocumentReview({
     getApp:getApp,g:g,call:call,documentInfo:documentInfo,assertCurrent:assertCurrent,clearHighlight:clearHighlight,
     assertAuditCurrent:async function(){var current=await documentInfo(getApp(),'wps');if(!auditOwner||current.identity!==auditOwner.identity||current.fingerprint!==auditOwner.fingerprint){var e=Error('格式扫描后文档已切换或正文变化，请重新扫描。');e.code='DOCUMENT_CHANGED';throw e;}},
-    invalidate:function(){state.scanResult=null;state.runs=[];auditOwner=null;}
+    invalidate:function(){state.scanResult=null;state.runs=[];auditOwner=null;auditRanges={};}
   });
 })(typeof window !== 'undefined' ? window : this);

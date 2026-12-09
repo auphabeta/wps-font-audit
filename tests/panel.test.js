@@ -286,3 +286,40 @@ test('single-category scan opens font workspace directly without staying on over
   assert.equal(f.elements.fontWorkspace.hidden,false);
   assert.equal(f.elements.overviewContent.hidden,true);
 });
+
+test('three-column format workbench supports size, color and hidden replacement with undo',async()=>{
+  const storage=new Map([['font-audit-settings-v1',JSON.stringify({version:1,font:false,size:true,color:true,hidden:true})]]);
+  const f=panel(storage);
+  const replaced=[];
+  f.formats.scan=async()=>({documentName:'sample',items:[
+    {key:'size',status:'complete',rows:[{value:'字号（磅）: 14',values:{Size:14},count:5,locations:[{start:0,end:4,label:'正文字符 0–4'}],partial:false},{value:'字号（磅）: 12',values:{Size:12},count:10,locations:[{start:4,end:10,label:'正文字符 4–10'}],partial:false}]},
+    {key:'color',status:'complete',rows:[{value:'颜色值: 255',values:{Color:255},count:2,locations:[{start:0,end:2,label:'正文字符 0–2'}],partial:false}]},
+    {key:'hidden',status:'complete',rows:[{value:'隐藏: 是',values:{Hidden:-1},count:1,locations:[{start:2,end:4,label:'正文字符 2–4'}],partial:false}]}
+  ]});
+  f.formats.replaceFormat=async(key,src,val)=>{replaced.push({key,src,val});return {key,prop:key==='size'?'Size':key==='color'?'Color':'Hidden',replaced:1,sourceValue:src,targetText:key==='size'?'字号（磅）: '+val:key==='color'?'颜色值: '+val:'隐藏: 否',targetRaw:key==='size'?{Size:val}:key==='color'?{Color:val}:{Hidden:0}};};
+  f.formats.undoFormatReplacement=async()=>{replaced.push({undo:true});return {restored:1};};
+
+  await f.elements.btnScan.events.click();
+  f.choose('categoryNav','data-audit-nav','size');
+  assert.match(f.elements.formatResults.innerHTML,/format-workspace/);
+  assert.match(f.elements.formatResults.innerHTML,/常用中文字号/);
+  f.elements.formatResults.events.input({target:{id:'attrCustomSize',value:'15',selectionStart:2}});
+  f.choose('formatResults','data-attr-replace-open','size');
+  await f.choose('formatResults','data-attr-replace-confirm','size');
+  assert.deepEqual(replaced[0],{key:'size',src:'字号（磅）: 12',val:15});
+
+  f.choose('categoryNav','data-audit-nav','color');
+  assert.match(f.elements.formatResults.innerHTML,/自动（默认黑色）/);
+  f.choose('formatResults','data-attr-option','-16777216');
+  f.choose('formatResults','data-attr-replace-open','color');
+  await f.choose('formatResults','data-attr-replace-confirm','color');
+  assert.deepEqual(replaced[1],{key:'color',src:'颜色值: 255',val:-16777216});
+
+  f.choose('categoryNav','data-audit-nav','hidden');
+  f.choose('formatResults','data-attr-replace-open','hidden');
+  await f.choose('formatResults','data-attr-replace-confirm','hidden');
+  assert.deepEqual(replaced[2],{key:'hidden',src:'隐藏: 是',val:0});
+
+  await f.elements.btnUndoAttrReplace.events.click();
+  assert.deepEqual(replaced[3],{undo:true});
+});

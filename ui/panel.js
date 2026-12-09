@@ -3,7 +3,7 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['btnTheme','themeMenu','settingsTabs','tabChecks','tabGlobal','tabRoles','reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['btnTheme','themeMenu','settingsTabs','tabChecks','tabGlobal','tabRoles','btnUndoAttrReplace','reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   var themes = [['paper','纸墨绿'],['slate','青瓷蓝'],['warm','暖宣纸'],['dark','深砚夜']];
@@ -65,7 +65,7 @@
   var model=window.AuditModel,reviewModel=window.WordReviewRules;
   var reviewTemplate=reviewModel.normalize({}),draftTemplate=null,editingRole='body',reviewResult=null,reviewOverrides={},reviewSelection={},formatFixToken=null;
   var templatesKey='font-audit-review-templates-v1';
-  var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='';
+  var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, selectedFormatRow=-1, formatLocPos=-1, attrPickerOpen=false, attrTargetValue='', attrConfirmOpen=false, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='';
   var ruleInput={mode:'distribution'}, rules=model.parseRules(ruleInput);
   var configKey = 'font-audit-settings-v1';
   var config = {font: true}, draft = null, formatResult = null, reportSnapshot = null;
@@ -117,7 +117,7 @@
     els.btnBackCategories.hidden=false;
     els.btnBackCategories.textContent='← 返回审计分类';
   }
-  function chooseAudit(key){if(key!=='overview'&&!config[key])return;activeAudit=key;resultQuery='';resultPage=0;renderNavigation();renderFormats();var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.add('category-open');}
+  function chooseAudit(key){if(key!=='overview'&&!config[key])return;activeAudit=key;resultQuery='';resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;renderNavigation();renderFormats();var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.add('category-open');}
   function categoryClick(event){var button=event.target.closest('[data-audit-nav]');if(button)chooseAudit(button.getAttribute('data-audit-nav'));}
   els.categoryNav.addEventListener('click',categoryClick);els.overviewCards.addEventListener('click',categoryClick);
   els.categorySearch.addEventListener('input',renderNavigation);els.categoryState.addEventListener('change',renderNavigation);
@@ -239,6 +239,7 @@
     els.btnReplaceConfirm.disabled = state.busy;
     els.btnReplaceCancel.disabled = state.busy;
     els.btnUndoReplace.disabled = state.busy;
+    els.btnUndoAttrReplace.disabled = state.busy;
     els.btnClear.disabled = state.busy;
     els.btnRestore.disabled = state.busy;
     els.btnPrev.disabled = state.busy || !count;
@@ -409,6 +410,47 @@
     if(row.review){var issue=row.review;return '<div class="review-label">'+escapeHtml(issue.where)+' · '+escapeHtml(issue.roleLabel)+'</div><div class="issue-values"><div><small>当前</small>'+escapeHtml(issue.current)+'</div><div><small>目标 / 建议</small>'+escapeHtml(issue.expected)+'</div></div>'+(issue.repairable?'<div class="review-item-actions"><label class="review-check"><input type="checkbox" data-review-select="'+escapeHtml(issue.id)+'"'+(reviewSelection[issue.id]?' checked':'')+'>加入选中修复</label><button type="button" data-preview-review="'+escapeHtml(issue.id)+'">预览此项修复</button></div>':'<small class="muted">'+(issue.status==='符合'?'符合已配置的这一项规则':'仅检查 / 人工复核；不自动删除文字或处理不确定角色')+'</small>');}
     return row.paragraphId?'<div class="issue-role"><span>角色：'+escapeHtml(reviewModel.roles[row.role]||'—')+'</span>'+roleSelectHtml(row.paragraphId,row.role)+'</div>':'';
   }
+  var STANDARD_SIZES=[[42,'初号'],[36,'小初'],[26,'一号'],[24,'小一'],[22,'二号'],[18,'小二'],[16,'三号'],[15,'小三'],[14,'四号'],[12,'小四'],[10.5,'五号'],[9,'小五'],[7.5,'六号'],[6.5,'小六'],[5.5,'七号'],[5,'八号']];
+  function colorChipHtml(val){
+    if(val===null||val===undefined||val==='')return '';
+    var n=Number(val);if(!Number.isFinite(n))return '';
+    var bg=n===-16777216?'#111111':(n>=0&&n<=16777215)?'#'+[n&255,(n>>8)&255,(n>>16)&255].map(function(x){return x.toString(16).padStart(2,'0');}).join(''):'linear-gradient(135deg,#94a3b8 50%,#475569 50%)';
+    return '<i class="color-chip" style="background:'+bg+'" aria-hidden="true"></i>';
+  }
+  function attrTargetLabel(key,val){
+    if(val===''||val==null)return '';
+    if(key==='size')return model.pretty('size',{values:{Size:Number(val)},value:'字号（磅）: '+val});
+    if(key==='color')return model.pretty('color',{values:{Color:Number(val)},value:'颜色值: '+val});
+    return String(val);
+  }
+  function attrReplaceHtml(item,row){
+    if(row.partial)return '';
+    if(item.key==='hidden'){
+      return '<section class="attr-replace-box"><div class="section-heading"><h4>清理隐藏属性</h4><span>可撤销</span></div><button type="button" data-attr-replace-open="hidden"'+(state.busy||resultStale?' disabled':'')+'>全部取消隐藏</button><small>仅取消文字的“隐藏”格式属性，不删除任何正文内容。</small>'+(attrConfirmOpen?'<div class="replace-confirm"><p>将正文中这 '+number(row.count)+' 处隐藏文字片段全部取消隐藏。现有临时标记会先清除。</p><div><button type="button" class="primary" data-attr-replace-confirm="hidden">确认取消隐藏</button><button type="button" data-attr-replace-cancel="1">取消</button></div></div>':'')+'</section>';
+    }
+    if(item.key==='size'){
+      var curSize=row.values&&row.values.Size!=null?Number(row.values.Size):NaN;
+      var docSizes=[];
+      item.rows.forEach(function(r){var s=r.values&&r.values.Size!=null?Number(r.values.Size):NaN;if(Number.isFinite(s)&&s>0&&Math.abs(s-curSize)>=0.01&&docSizes.indexOf(s)<0)docSizes.push(s);});
+      var stdSizes=STANDARD_SIZES.filter(function(p){return Math.abs(p[0]-curSize)>=0.01&&docSizes.indexOf(p[0])<0;});
+      var parsed=Number(attrTargetValue);
+      var valid=attrTargetValue!==''&&Number.isFinite(parsed)&&parsed>=0.5&&parsed<=200&&Math.abs(parsed-curSize)>=0.01;
+      var triggerLabel=attrTargetValue!==''?attrTargetLabel('size',attrTargetValue):'请选择目标字号';
+      var menuHtml=(docSizes.length?'<div class="picker-group-label">当前文档已有字号</div>'+docSizes.map(function(s){return '<button type="button" class="picker-option" role="option" data-attr-option="'+s+'" aria-selected="'+(String(s)===String(attrTargetValue))+'">'+escapeHtml(attrTargetLabel('size',s))+'</button>';}).join(''):'')+'<div class="picker-group-label">常用中文字号</div>'+stdSizes.map(function(p){return '<button type="button" class="picker-option" role="option" data-attr-option="'+p[0]+'" aria-selected="'+(String(p[0])===String(attrTargetValue))+'">'+escapeHtml(p[1]+'（'+p[0]+' 磅）')+'</button>';}).join('');
+      return '<section class="attr-replace-box"><div class="section-heading"><h4>替换字号</h4><span>可撤销</span></div><label>替换为</label><div class="replace-row"><div class="font-picker"><button type="button" class="picker-trigger'+(attrTargetValue?'':' placeholder')+'" data-attr-picker-toggle="1" aria-haspopup="listbox" aria-expanded="'+attrPickerOpen+'"'+(state.busy||resultStale?' disabled':'')+'>'+escapeHtml(triggerLabel)+'</button><div class="picker-menu" role="listbox"'+(attrPickerOpen?'':' hidden')+'>'+menuHtml+'</div></div><button type="button" data-attr-replace-open="size"'+(state.busy||resultStale||!valid?' disabled':'')+'>替换此字号</button></div><div class="size-custom-row"><span>或手动输入</span><input id="attrCustomSize" type="number" step="0.5" min="0.5" max="200" placeholder="0.5–200 磅" value="'+escapeHtml(attrTargetValue)+'"'+(state.busy||resultStale?' disabled':'')+'><span>磅</span></div><small>支持文档已有字号、常用中文字号或自定义磅值，保留字体与加粗等格式。</small>'+(attrConfirmOpen&&valid?'<div class="replace-confirm"><p>将正文中“'+escapeHtml(model.pretty('size',row))+'”的全部 '+number(row.count)+' 处片段替换为“'+escapeHtml(attrTargetLabel('size',parsed))+'”。现有临时标记会先清除，替换可能影响排版。</p><div><button type="button" class="primary" data-attr-replace-confirm="size">确认替换</button><button type="button" data-attr-replace-cancel="1">取消</button></div></div>':'')+'</section>';
+    }
+    if(item.key==='color'){
+      var curColor=row.values&&row.values.Color!=null?Number(row.values.Color):NaN;
+      var colorOpts=[];
+      if(curColor!==-16777216)colorOpts.push(-16777216);
+      item.rows.forEach(function(r){var c=r.values&&r.values.Color!==null&&r.values.Color!==undefined&&r.values.Color!==''?Number(r.values.Color):NaN;if(!r.partial&&Number.isFinite(c)&&Math.abs(c)!==9999999&&c!==curColor&&colorOpts.indexOf(c)<0)colorOpts.push(c);});
+      var validColor=attrTargetValue!==''&&colorOpts.indexOf(Number(attrTargetValue))>=0;
+      var triggerText=validColor?attrTargetLabel('color',attrTargetValue):(colorOpts.length?'请选择目标颜色':'没有其他可替换的颜色');
+      var cMenu=colorOpts.map(function(c){return '<button type="button" class="picker-option" role="option" data-attr-option="'+c+'" aria-selected="'+(String(c)===String(attrTargetValue))+'">'+colorChipHtml(c)+'<span>'+escapeHtml(attrTargetLabel('color',c))+'</span></button>';}).join('');
+      return '<section class="attr-replace-box"><div class="section-heading"><h4>替换文字颜色</h4><span>可撤销</span></div><label>替换为</label><div class="replace-row"><div class="font-picker"><button type="button" class="picker-trigger'+(validColor?'':' placeholder')+'" data-attr-picker-toggle="1" aria-haspopup="listbox" aria-expanded="'+attrPickerOpen+'"'+(state.busy||resultStale||!colorOpts.length?' disabled':'')+'>'+(validColor?colorChipHtml(Number(attrTargetValue))+' ':'')+escapeHtml(triggerText)+'</button><div class="picker-menu" role="listbox"'+(attrPickerOpen?'':' hidden')+'>'+cMenu+'</div></div><button type="button" data-attr-replace-open="color"'+(state.busy||resultStale||!validColor?' disabled':'')+'>替换此颜色</button></div><small>仅列出“自动（默认黑色）”及当前文档已有颜色，保留字体、字号等格式。</small>'+(attrConfirmOpen&&validColor?'<div class="replace-confirm"><p>将正文中“'+escapeHtml(model.pretty('color',row))+'”的全部 '+number(row.count)+' 处片段替换为“'+escapeHtml(attrTargetLabel('color',Number(attrTargetValue)))+'”。现有临时标记会先清除。</p><div><button type="button" class="primary" data-attr-replace-confirm="color">确认替换</button><button type="button" data-attr-replace-cancel="1">取消</button></div></div>':'')+'</section>';
+    }
+    return '';
+  }
   function renderFormats() {
     els.formatResults.hidden=activeAudit==='overview'||activeAudit==='font';
     if(els.formatResults.hidden)return;
@@ -418,11 +460,136 @@
     var entries=item.rows.map(function(row,index){return {row:row,index:index,judge:model.judge(item.key,row,session&&session.rules)};}).filter(function(e){return (model.pretty(item.key,e.row)+' '+e.judge).toLowerCase().indexOf(resultQuery.toLowerCase())>=0;});
     entries.sort(function(a,b){return resultOrder==='name'?model.pretty(item.key,a.row).localeCompare(model.pretty(item.key,b.row)):(resultOrder==='attention'?({不符合:0,待复核:1,仅统计:2,符合:3}[a.judge]-{不符合:0,待复核:1,仅统计:2,符合:3}[b.judge])||b.row.count-a.row.count:b.row.count-a.row.count);});
     var pages=Math.max(1,Math.ceil(entries.length/20));resultPage=Math.min(resultPage,pages-1);
-    els.formatResults.innerHTML='<div class="section-heading"><h2>'+escapeHtml(auditName(item.key))+'</h2><span>'+stateLabel+'</span></div><p class="muted format-summary-line">'+escapeHtml(model.ruleSummary(session&&session.rules))+' · 数量为片段 / 项目数，位置最多保留前 100 处。</p>'+(['部分完成','无法读取','未完成'].indexOf(stateLabel)>=0?'<p class="config-notice">部分内容无法读取，不可据此断言不存在问题。</p>':stateLabel==='待复核'?'<p class="config-notice">存在需人工确认的项目，不代表这些差异都是错误。</p>':'')+'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性、格式或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>数量 ↓</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注优先</option></select></div>'+entries.slice(resultPage*20,resultPage*20+20).map(function(entry){var row=entry.row;return '<article class="format-row"><div class="format-row-head"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><strong>'+escapeHtml(row.review?row.review.title:model.pretty(item.key,row))+'</strong><span class="format-count">'+number(row.count)+' 个片段 / 项目</span></div>'+ (reviewModel.keys.indexOf(item.key)>=0?reviewRowHtml(row):'')+'<div class="format-row-meta"><details class="raw-values"><summary>查看原始属性</summary><div>'+escapeHtml(row.value)+'</div></details><details class="position-list"><summary>位置记录（'+row.locations.length+'）</summary><div class="position-buttons">'+row.locations.map(function(loc,l){return Number.isFinite(loc.start)&&Number.isFinite(loc.end)?'<button type="button" data-format-row="'+entry.index+'" data-format-location="'+l+'">'+escapeHtml(loc.label)+'</button>':'<small>'+escapeHtml(loc.label)+'</small>';}).join('')+'</div></details></div></article>';}).join('')+(entries.length?'':'<div class="empty">'+(resultQuery?'没有匹配结果。':'本次范围内未发现项目。')+'</div>')+'<div class="result-page"><button type="button" data-result-page="-1"'+(resultPage===0?' disabled':'')+'>上一页</button><small>'+ (resultPage+1)+' / '+pages+' 页 · '+entries.length+' 项格式</small><button type="button" data-result-page="1"'+(resultPage===pages-1?' disabled':'')+'>下一页</button></div>';
+    var pageEntries=entries.slice(resultPage*20,resultPage*20+20);
+    var activeEntry=pageEntries.find(function(e){return e.index===selectedFormatRow;})||pageEntries.find(function(e){return e.row.review;})||pageEntries[0]||null;
+    selectedFormatRow=activeEntry?activeEntry.index:-1;
+    var totalCount=item.rows.reduce(function(sum,r){return sum+(r.count||0);},0)||1;
+    var listHtml=pageEntries.length?pageEntries.map(function(entry){
+      var row=entry.row, title=row.review?row.review.title:model.pretty(item.key,row);
+      var share=Math.min(100,(row.count||0)/totalCount*100);
+      var chip=item.key==='color'&&row.values?colorChipHtml(row.values.Color):'';
+      return '<button type="button" class="format-item'+(entry.index===selectedFormatRow?' selected':'')+'" data-format-select="'+entry.index+'" aria-pressed="'+(entry.index===selectedFormatRow)+'"><span class="format-item-title">'+chip+'<span title="'+escapeHtml(title)+'">'+escapeHtml(title)+'</span></span><span class="format-item-count">'+number(row.count)+' 处</span><span class="format-item-sub"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><span>'+share.toFixed(1)+'%</span></span><span class="distribution"><i style="width:'+share.toFixed(1)+'%"></i></span></button>';
+    }).join(''):'<div class="empty">'+(resultQuery?'没有匹配结果。':'本次范围内未发现项目。')+'</div>';
+
+    var detailHtml='<div class="detail-empty">选择左侧项目，查看详情与定位</div>';
+    if(activeEntry){
+      var row=activeEntry.row, title=row.review?row.review.title:model.pretty(item.key,row);
+      var chip=item.key==='color'&&row.values?colorChipHtml(row.values.Color):'';
+      var locs=row.locations||[], navCount=locs.filter(function(l){return Number.isFinite(l.start)&&Number.isFinite(l.end);}).length;
+      if(formatLocPos>=locs.length)formatLocPos=-1;
+      var locHtml=locs.length?locs.slice(0,50).map(function(loc,l){
+        return Number.isFinite(loc.start)&&Number.isFinite(loc.end)?'<button type="button" class="location'+(l===formatLocPos?' active':'')+'" data-format-row="'+activeEntry.index+'" data-format-location="'+l+'"><small>'+(l+1)+' / '+locs.length+'</small><span>'+escapeHtml(loc.label)+'</span></button>':'<div class="location"><small>'+(l+1)+'</small><span>'+escapeHtml(loc.label)+'</span></div>';
+      }).join(''):'<p class="muted">此项目没有可定位的正文位置。</p>';
+      detailHtml='<div class="section-heading"><h2>项目详情</h2><span>'+number(row.count)+' 处</span></div>'
+        +'<div class="format-detail-head"><span class="badge '+(activeEntry.judge==='不符合'?'fail':activeEntry.judge==='待复核'?'attention':'')+'">'+activeEntry.judge+'</span><h3>'+chip+escapeHtml(title)+'</h3></div>'
+        +'<details class="raw-values"><summary>查看原始属性</summary><div>'+escapeHtml(row.value)+'</div></details>'
+        +attrReplaceHtml(item,row)
+        +(reviewModel.keys.indexOf(item.key)>=0?reviewRowHtml(row):'')
+        +'<div class="locations-heading"><h4>匹配位置</h4><div class="navigation"><button type="button" data-format-nav="-1" aria-label="上一处"'+(state.busy||!navCount?' disabled':'')+'>↑</button><span>'+(formatLocPos+1)+' / '+locs.length+'</span><button type="button" data-format-nav="1" aria-label="下一处"'+(state.busy||!navCount?' disabled':'')+'>↓</button></div></div>'
+        +'<div class="locations">'+locHtml+'</div>'
+        +(row.count>locs.length?'<p class="muted">定位列表展示前 '+locs.length+' 处；批量替换覆盖全部 '+number(row.count)+' 处匹配。</p>':'');
+    }
+
+    els.formatResults.innerHTML='<div class="format-workspace">'
+      +'<section class="format-list-section"><div class="section-heading"><h2>'+escapeHtml(auditName(item.key))+'</h2><span>'+stateLabel+'</span></div>'
+      +'<p class="muted format-summary-line">'+escapeHtml(model.ruleSummary(session&&session.rules))+'</p>'
+      +(['部分完成','无法读取','未完成'].indexOf(stateLabel)>=0?'<p class="config-notice">部分内容无法读取，不可据此断言不存在问题。</p>':stateLabel==='待复核'?'<p class="config-notice">存在需人工确认的项目，不代表这些差异都是错误。</p>':'')
+      +'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>数量 ↓</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注</option></select></div>'
+      +'<div class="font-list">'+listHtml+'</div>'
+      +'<div class="result-page"><button type="button" data-result-page="-1"'+(resultPage===0?' disabled':'')+'>上一页</button><small>'+(resultPage+1)+' / '+pages+' 页 · '+entries.length+' 项</small><button type="button" data-result-page="1"'+(resultPage===pages-1?' disabled':'')+'>下一页</button></div>'
+      +'</section>'
+      +'<section class="format-detail-section">'+detailHtml+'</section>'
+      +'</div>';
   }
-  els.formatResults.addEventListener('input',function(event){if(event.target.id==='formatSearch'){var cursor=event.target.selectionStart;resultQuery=event.target.value;resultPage=0;renderFormats();var input=document.getElementById('formatSearch');if(input&&input.focus){input.focus();if(input.setSelectionRange)input.setSelectionRange(cursor,cursor);}}});
-  els.formatResults.addEventListener('change',function(event){if(event.target.getAttribute&&event.target.getAttribute('data-review-select')){reviewSelection[event.target.getAttribute('data-review-select')]=event.target.checked;controls();return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-role')){if(state.busy||!reviewResult||resultStale)return;var id=event.target.getAttribute('data-review-role');if(event.target.value)reviewOverrides[id]=event.target.value;else delete reviewOverrides[id];reviewResult=window.DocumentReview.evaluate(session.reviewTemplate,session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{}),reviewOverrides);reviewSelection={};formatFixToken=null;mergeReviewResult();captureReport();renderFormats();controls();return;}if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;renderFormats();}});
-  els.formatResults.addEventListener('click',function(event){var previewButton=event.target.closest('[data-preview-review]');if(previewButton)return previewReview([previewButton.getAttribute('data-preview-review')]);var page=event.target.closest('[data-result-page]');if(page){resultPage+=Number(page.getAttribute('data-result-page'));renderFormats();return;}var button=event.target.closest('[data-format-location]');if(!button||state.busy||!formatResult||resultStale)return;var item=formatResult.items.find(function(i){return i.key===activeAudit;}),loc=item.rows[Number(button.getAttribute('data-format-row'))].locations[Number(button.getAttribute('data-format-location'))];action(async function(){if(reviewModel.keys.indexOf(activeAudit)>=0)await window.DocumentReview.locate(loc);else await window.DocumentAudit.locate(loc);status('已定位：'+loc.label,'success');});});
+  function applyFormatReplacementResult(info){
+    var item=formatResult&&formatResult.items.find(function(i){return i.key===info.key;});
+    if(!item)return;
+    var srcIdx=item.rows.findIndex(function(r){return r.value===info.sourceValue;});
+    if(srcIdx<0)return;
+    var src=item.rows[srcIdx];
+    item.rows.splice(srcIdx,1);
+    if(info.key!=='hidden'){
+      var dst=item.rows.find(function(r){return r.value===info.targetText;});
+      if(dst){
+        dst.count+=src.count;
+        src.locations.forEach(function(l){if(dst.locations.length<100)dst.locations.push(l);});
+      }else{
+        dst={value:info.targetText,count:src.count,locations:src.locations.slice(0,100),partial:false,values:info.targetRaw};
+        item.rows.push(dst);
+      }
+      selectedFormatRow=item.rows.indexOf(dst);
+    }else{
+      selectedFormatRow=-1;
+    }
+    formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;
+    reportSnapshot=null;
+    renderNavigation();renderFormats();
+  }
+  async function executeAttrReplace(key){
+    var item=formatResult&&formatResult.items.find(function(i){return i.key===key;});
+    var row=item&&item.rows[selectedFormatRow];
+    if(!row||!attrConfirmOpen)return;
+    attrConfirmOpen=false;attrPickerOpen=false;
+    var desired=key==='hidden'?0:Number(attrTargetValue);
+    var srcLabel=model.pretty(key,row), dstLabel=key==='hidden'?'取消隐藏':attrTargetLabel(key,desired);
+    return action(async function(){
+      status('正在修改格式并验证结果…','busy');
+      if(dismissProgressTimer!==null)clearTimeout(dismissProgressTimer);
+      dismissProgressTimer=null;
+      showReplaceProgress.writeStarted=0;
+      showReplaceProgress({phase:'prepare',percent:0,completed:0,total:0,elapsedMs:0});
+      try{
+        var info=await window.DocumentAudit.replaceFormat(key,row.value,desired,{onProgress:function(p){showReplaceProgress(p);els.replaceProgressTitle.textContent=els.replaceProgressTitle.textContent.replace(/字体/g,'属性');}});
+        applyFormatReplacementResult(info);
+        els.btnDismissProgress.hidden=false;
+        els.replaceProgressDetail.textContent+=' 此提示将在 2 秒后自动关闭。';
+        dismissProgressTimer=setTimeout(hideProgress,2000);
+        status(key==='hidden'?'已取消 '+info.replaced+' 处隐藏文字属性。可在顶部“恢复 / 撤销”中撤销上次属性替换。':'已将“'+srcLabel+'”的 '+info.replaced+' 处片段替换为“'+dstLabel+'”。可在顶部“恢复 / 撤销”中撤销上次属性替换。','success');
+      }catch(e){
+        els.btnDismissProgress.hidden=false;
+        els.replaceProgress.className='replacement-progress error';
+        els.replaceProgressTitle.textContent='替换未完成';
+        els.replacePercent.textContent='未完成';
+        els.replaceProgressBar.value=0;
+        els.replaceProgressDetail.textContent=e.message||String(e);
+        throw e;
+      }
+    });
+  }
+  els.formatResults.addEventListener('input',function(event){
+    if(event.target.id==='formatSearch'){var cursor=event.target.selectionStart;resultQuery=event.target.value;resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;attrPickerOpen=false;renderFormats();var input=document.getElementById('formatSearch');if(input&&input.focus){input.focus();if(input.setSelectionRange)input.setSelectionRange(cursor,cursor);}return;}
+    if(event.target.id==='attrCustomSize'){var c=event.target.selectionStart;attrTargetValue=event.target.value;attrConfirmOpen=false;attrPickerOpen=false;renderFormats();var el=document.getElementById('attrCustomSize');if(el&&el.focus){el.focus();if(el.setSelectionRange)el.setSelectionRange(c,c);}}
+  });
+  els.formatResults.addEventListener('change',function(event){if(event.target.getAttribute&&event.target.getAttribute('data-review-select')){reviewSelection[event.target.getAttribute('data-review-select')]=event.target.checked;controls();return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-role')){if(state.busy||!reviewResult||resultStale)return;var id=event.target.getAttribute('data-review-role');if(event.target.value)reviewOverrides[id]=event.target.value;else delete reviewOverrides[id];reviewResult=window.DocumentReview.evaluate(session.reviewTemplate,session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{}),reviewOverrides);reviewSelection={};formatFixToken=null;mergeReviewResult();captureReport();renderFormats();controls();return;}if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;renderFormats();}});
+  els.formatResults.addEventListener('click',function(event){
+    var sel=event.target.closest('[data-format-select]');
+    if(sel&&!state.busy){selectedFormatRow=Number(sel.getAttribute('data-format-select'));formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;renderFormats();return;}
+    var toggle=event.target.closest('[data-attr-picker-toggle]');
+    if(toggle&&!state.busy){attrPickerOpen=!attrPickerOpen;renderFormats();return;}
+    var opt=event.target.closest('[data-attr-option]');
+    if(opt&&!state.busy){attrTargetValue=opt.getAttribute('data-attr-option');attrPickerOpen=false;attrConfirmOpen=false;renderFormats();return;}
+    var openConfirm=event.target.closest('[data-attr-replace-open]');
+    if(openConfirm&&!state.busy){attrPickerOpen=false;attrConfirmOpen=true;renderFormats();return;}
+    var cancelConfirm=event.target.closest('[data-attr-replace-cancel]');
+    if(cancelConfirm){attrConfirmOpen=false;renderFormats();return;}
+    var confirmBtn=event.target.closest('[data-attr-replace-confirm]');
+    if(confirmBtn)return executeAttrReplace(confirmBtn.getAttribute('data-attr-replace-confirm'));
+    var previewButton=event.target.closest('[data-preview-review]');if(previewButton)return previewReview([previewButton.getAttribute('data-preview-review')]);
+    var page=event.target.closest('[data-result-page]');if(page){resultPage+=Number(page.getAttribute('data-result-page'));selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;renderFormats();return;}
+    var nav=event.target.closest('[data-format-nav]');
+    if(nav&&!state.busy&&formatResult&&!resultStale){
+      var item=formatResult.items.find(function(i){return i.key===activeAudit;}), row=item&&item.rows[selectedFormatRow];
+      if(!row||!row.locations.length)return;
+      var delta=Number(nav.getAttribute('data-format-nav'));
+      var next=formatLocPos<0?(delta<0?row.locations.length-1:0):(formatLocPos+delta+row.locations.length)%row.locations.length;
+      var targetLoc=row.locations[next];
+      action(async function(){if(reviewModel.keys.indexOf(activeAudit)>=0)await window.DocumentReview.locate(targetLoc);else await window.DocumentAudit.locate(targetLoc);formatLocPos=next;renderFormats();status('已定位：'+targetLoc.label,'success');});
+      return;
+    }
+    var button=event.target.closest('[data-format-location]');if(!button||state.busy||!formatResult||resultStale)return;
+    var item=formatResult.items.find(function(i){return i.key===activeAudit;}), rIdx=Number(button.getAttribute('data-format-row')), lIdx=Number(button.getAttribute('data-format-location')), loc=item.rows[rIdx].locations[lIdx];
+    action(async function(){if(reviewModel.keys.indexOf(activeAudit)>=0)await window.DocumentReview.locate(loc);else await window.DocumentAudit.locate(loc);formatLocPos=lIdx;renderFormats();status('已定位：'+loc.label,'success');});
+  });
   async function scan() {return action(refreshScan);}
   async function navigate(index) {
     if(resultStale){status(resultStale,'error');return;}
@@ -642,6 +809,13 @@
       els.fontList.innerHTML = '<div class="empty">请重新扫描后继续。</div>';
       throw e;
     }
+  });});
+  els.btnUndoAttrReplace.addEventListener('click', function () {return action(async function () {
+    reportSnapshot=null;
+    status('正在恢复替换前的属性格式…', 'busy');
+    await window.DocumentAudit.undoFormatReplacement();
+    await refreshScan();
+    status('已撤销上次属性替换，并刷新统计。', 'success');
   });});
   function showFormatProgress(p){showReplaceProgress(p);els.replaceProgressTitle.textContent=els.replaceProgressTitle.textContent.replace(/字体替换/g,'格式修复').replace(/替换/g,'修复').replace(/字体/g,'格式');}
   function closeFormatFix(){els.formatFixDialog.hidden=true;formatFixToken=null;}

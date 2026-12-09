@@ -1,6 +1,6 @@
 {
   "name": "wps-font-audit",
-  "version": "0.5.0-beta.10",
+  "version": "0.5.0-beta.11",
   "description": "WPS 字体审计：字体统计、逐处定位与可恢复的自选颜色标记",
   "main": "main.js",
   "scripts": {
