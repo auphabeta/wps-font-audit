@@ -31,7 +31,7 @@ function OnAddInLoad(ribbon) {
   return true;
 }
 
-var FONT_AUDIT_VERSION = '0.4.0-beta.5';
+var FONT_AUDIT_VERSION = '0.5.0-beta.6';
 
 var FONT_AUDIT_PANE_KEY = 'font_audit_taskpane_id';
 

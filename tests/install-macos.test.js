@@ -73,3 +73,16 @@ test('command entry records even an installer that exits silently',mac,()=>{
     assert.match(error.stdout,/原因仍需诊断/);
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+test('reinstall checks package before uninstall and stops after a failed phase',mac,()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'wps-reinstall-'));
+ try{
+  fs.mkdirSync(path.join(temp,'scripts'));fs.writeFileSync(path.join(temp,'package.json'),'{}');fs.copyFileSync('reinstall.command',path.join(temp,'reinstall.command'));
+  const stub="ObjC.import('Foundation');ObjC.import('stdlib');function run(a){var p=a[1]+'/steps.txt';var old=$.NSString.stringWithContentsOfFileEncodingError($(p),$.NSUTF8StringEncoding,null);var s=old&&!old.isNil()?ObjC.unwrap(old):'';$(s+a[0]+'\\n').writeToFileAtomicallyEncodingError($(p),true,$.NSUTF8StringEncoding,null);if(a[0]==='uninstall')$.exit(7);}";
+  fs.writeFileSync(path.join(temp,'scripts/install-macos.js'),stub);
+  assert.throws(()=>execFileSync('/bin/zsh',[path.join(temp,'reinstall.command')],{input:'\n',encoding:'utf8'}));
+  assert.equal(fs.readFileSync(path.join(temp,'steps.txt'),'utf8'),'check\nuninstall\n');assert.match(fs.readFileSync(path.join(temp,'reinstall.log'),'utf8'),/失败阶段：uninstall/);
+  fs.writeFileSync(path.join(temp,'steps.txt'),'');fs.writeFileSync(path.join(temp,'scripts/install-macos.js'),stub.replace("if(a[0]==='uninstall')$.exit(7);",''));
+  execFileSync('/bin/zsh',[path.join(temp,'reinstall.command')],{input:'\n',encoding:'utf8'});assert.equal(fs.readFileSync(path.join(temp,'steps.txt'),'utf8'),'check\nuninstall\ninstall\n');
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});

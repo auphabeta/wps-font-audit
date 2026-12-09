@@ -2,7 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-function panel(storage = new Map(), host = 'wps') {
+function panel(storage = new Map(), host = 'wps', reviewApi = null) {
   const elements = {};
   for (const match of fs.readFileSync('ui/panel.html','utf8').matchAll(/\bid="([^"]+)"/g)) {
     elements[match[1]] = {textContent:'',innerHTML:'',value:'',disabled:false,hidden:false,style:{},events:{},addEventListener(name,fn){this.events[name]=fn;}};
@@ -21,11 +21,13 @@ function panel(storage = new Map(), host = 'wps') {
     async undoFontReplacement(){calls.push({undo:true});return {restored:1};},
     async clearHighlight(){return {cleared:1};}
   }};
+  window.DocumentReview=reviewApi;
   window.DocumentAudit={async scan(){return {documentName:'sample',items:[{key:'size',status:'complete',rows:[{value:'字号: 12',values:{Size:12},count:3,locations:[{start:0,end:4,label:'正文'}],partial:false}]}]};},async locate(){}};
+  vm.runInNewContext(fs.readFileSync('js/review-rules.js','utf8'),{window});
   vm.runInNewContext(fs.readFileSync('ui/audit-model.js','utf8'),{window});
   vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout:uiTimeout,clearTimeout:uiClearTimeout,setInterval,clearInterval,console});
-  const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(){return {getAttribute:key=>key===attribute?value:null};}}});
-  return {elements,storage,calls,choose,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
+  const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(selector){return selector==='['+attribute+']'?{getAttribute:key=>key===attribute?value:null}:null;}}});
+  return {window,elements,storage,calls,choose,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
 }
 test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
   const f=panel();
@@ -207,4 +209,36 @@ test('newly enabled categories appear as pending scan while disabled font stays 
  for(const [key,checked] of [['font',false],['size',true]])f.elements.auditOptions.events.change({target:{getAttribute:()=>key,checked}});
  f.elements.btnSettingsSave.events.click();
  assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="font"/);assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="size"[^>]*><strong>字号<\/strong><small>待扫描/);
+});
+
+test('role rules and saved templates persist without changing the default audit choices',()=>{
+ const f=panel();f.elements.btnSettings.events.click();f.elements.ruleMode.value='rules';f.elements.templateName.value='企业方案';f.elements.roleSizes.value='12';f.elements.roleCnFonts.value='宋体';
+ f.elements.roleSelect.value='heading1';f.elements.roleSelect.events.change();f.elements.roleSizes.value='16';f.elements.roleCnFonts.value='黑体';f.elements.templateStyleRoles.value='公司一级标题=heading1';
+ f.elements.btnSaveTemplate.events.click();const saved=JSON.parse(f.storage.get('font-audit-review-templates-v1'))[0];
+ assert.equal(saved.roles.body.sizes[0],12);assert.equal(saved.roles.heading1.sizes[0],16);assert.equal(saved.checks.font,true);assert.equal(saved.checks.paragraphRoles,undefined);
+ f.elements.btnSettingsSave.events.click();const next=panel(f.storage);next.elements.btnSettings.events.click();assert.equal(next.elements.roleSizes.value,'12');next.elements.roleSelect.value='heading1';next.elements.roleSelect.events.change();assert.equal(next.elements.roleSizes.value,'16');
+});
+test('template import validates schema and imports audit switches only after saving settings',async()=>{
+ const f=panel();f.elements.btnSettings.events.click();const template={schema:'wps-format-template',version:1,name:'测试模板',mode:'rules',checks:{font:false,paragraphRoles:true},roles:{body:{sizes:[12]}}};
+ f.elements.templateFile.files=[{size:100,text:async()=>JSON.stringify(template)}];await f.elements.templateFile.events.change();assert.match(f.elements.settingsMessage.textContent,/已导入/);assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="font"/);
+ f.elements.btnSettingsSave.events.click();assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="font"/);assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="paragraphRoles"/);
+ f.elements.btnSettings.events.click();f.elements.templateFile.files=[{size:2,text:async()=> '{}'}];await f.elements.templateFile.events.change();assert.match(f.elements.settingsMessage.textContent,/v1 格式模板/);
+});
+test('review problem cards expose current/expected values, preview is explicit and successful repairs rescan',async()=>{
+ let scans=0,applied=0,size=14;const nativeModel=require('../js/review-rules.js');
+ const template=nativeModel.normalize({mode:'rules',roles:{body:{sizes:[12]}}});
+ function result(){const r=nativeModel.evaluate({paragraphs:[{id:'0:6',start:0,end:6,label:'第 1 段',text:'正文测试。',style:'Normal',inTable:false,runs:[{start:0,end:6,text:'正文测试。',size,cnFont:'宋体',enFont:'Arial',hasCn:true,hasEn:false}]}],coverage:{missing:[],tableCells:0,runs:1}},template,{paragraphRoles:true});r.documentName='sample';return r;}
+ const api={async scan(){scans++;return result();},evaluate(){return result();},async preview(){return {token:'safe-preview',entries:1,issues:[{where:'第 1 段',role:'正文',current:'14 磅',expected:'12 磅'}],backup:'格式属性备份'};},async apply(token){assert.equal(token,'safe-preview');applied++;size=12;return {issues:1};}};
+ const storage=new Map([['font-audit-settings-v1',JSON.stringify({version:1,font:false,paragraphRoles:true,reviewTemplate:template})]]),f=panel(storage,'wps',api);
+ await f.elements.btnScan.events.click();f.choose('categoryNav','data-audit-nav','paragraphRoles');assert.match(f.elements.formatResults.innerHTML,/当前/);assert.match(f.elements.formatResults.innerHTML,/目标 \/ 建议/);
+ const issue=result().issues[0];await f.choose('formatResults','data-preview-review',issue.id);assert.equal(applied,0);assert.equal(f.elements.formatFixDialog.hidden,false);assert.equal(f.elements.btnApplyFormatFix.disabled,true);
+ f.elements.confirmFormatCopy.checked=true;f.elements.confirmFormatCopy.events.change();await f.elements.btnApplyFormatFix.events.click();assert.equal(applied,1);assert.equal(scans,2);assert.match(f.elements.status.textContent,/已重新扫描/);
+});
+
+test('report export shows save, cancellation and failure outcomes inside its dialog',async()=>{
+ const f=panel();let calls=0;f.window.AuditReport={build:()=>'<html>报告</html>',save:async()=>{calls++;return {cancelled:true};}};
+ await f.elements.btnScan.events.click();f.elements.btnReport.events.click();
+ await f.elements.btnReportDownload.events.click();assert.match(f.elements.reportMessage.textContent,/已取消/);assert.equal(f.elements.reportOptions.hidden,false);
+ f.window.AuditReport.save=async()=>{throw Error('无权限');};await f.elements.btnReportDownload.events.click();assert.match(f.elements.reportMessage.textContent,/无权限/);assert.equal(f.elements.btnReportDownload.disabled,false);
+ f.window.AuditReport.save=async()=>({path:'/tmp/报告.html'});await f.elements.btnReportDownload.events.click();assert.equal(f.elements.reportOptions.hidden,true);assert.match(f.elements.status.textContent,/已保存至.*报告.html/);
 });

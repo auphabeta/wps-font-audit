@@ -59,3 +59,9 @@ Source is public; no open-source license has been specified yet. This is an inde
 A separate Windows ZIP contains `install.cmd`, `uninstall.cmd`, `diagnose.cmd`, and a standalone Windows PowerShell 5.1 installer. It uses the signed-in user's `%APPDATA%\kingsoft\wps\jsaddons`, preserves other add-ins, backs up registrations and rolls back failed updates. No Node.js or debug server is required. The launcher specifies RemoteSigned for its child PowerShell process only; it does not persist policy changes, terminate WPS or modify OEM/security settings. Group Policy still takes precedence, and downloaded unsigned scripts may require a manual trust decision.
 
 Build with `npm run package:win` on macOS or Windows. Windows WPS compatibility and UI still require native validation. See [Windows installation guide (Chinese)](docs/distribution-windows.md).
+
+## Source preview: v0.5.0-beta.6
+
+The source preview adds role-based paragraph/table review, reusable JSON company templates, and explicit repair previews with property backups, undo and rescan. Suspected headings require confirmation; complex objects remain manual. Report export now uses native HTML file saving with readback verification and suffix compatibility. The Mac package includes `reinstall.command` for package validation, unregistering and reinstalling in sequence.
+
+Local regression: 112 passed, one Windows-specific test skipped. New WPS host workflows still require native acceptance testing on both platforms. Published ZIP links above remain at v0.4.0-beta.5; build both current packages with `npm run package:all` on macOS.

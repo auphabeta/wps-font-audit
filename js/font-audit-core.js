@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.4.0-beta.5';
+  var VERSION = '0.5.0-beta.6';
   var CHUNK_SIZE = 4096;
   var MAX_WORD_CHUNK = 32768;
   var MAX_EXCEL_CELLS = 20000;
@@ -1118,4 +1118,9 @@
     var selected=await g(await g(app,'Selection'),'Range');if(!selected||Number(await g(selected,'Start'))!==location.start||Number(await g(selected,'End'))!==location.end)throw Error('未确认选区变化，请重新定位。');
   }
   global.DocumentAudit={scan:scanFormats,locate:locateFormat};
+  if (typeof global.createDocumentReview === 'function') global.DocumentReview=global.createDocumentReview({
+    getApp:getApp,g:g,call:call,documentInfo:documentInfo,assertCurrent:assertCurrent,clearHighlight:clearHighlight,
+    assertAuditCurrent:async function(){var current=await documentInfo(getApp(),'wps');if(!auditOwner||current.identity!==auditOwner.identity||current.fingerprint!==auditOwner.fingerprint){var e=Error('格式扫描后文档已切换或正文变化，请重新扫描。');e.code='DOCUMENT_CHANGED';throw e;}},
+    invalidate:function(){state.scanResult=null;state.runs=[];auditOwner=null;}
+  });
 })(typeof window !== 'undefined' ? window : this);

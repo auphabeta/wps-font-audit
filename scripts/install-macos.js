@@ -15,7 +15,7 @@ function run(args) {
   function write(path, text) { var e = Ref(); check($(text).writeToFileAtomicallyEncodingError($(path), true, $.NSUTF8StringEncoding, e), e, '无法写入文件：' + path); }
   var command = args[0] || 'install';
   var rootPath = args[1];
-  if (!rootPath || ['install','uninstall','status'].indexOf(command) < 0) throw new Error('安装参数无效。');
+  if (!rootPath || ['install','uninstall','status','check'].indexOf(command) < 0) throw new Error('安装参数无效。');
   var pkg = JSON.parse(read(rootPath + '/package.json'));
   // Test-only override allows validating the installer without touching a real WPS profile.
   var target = args[2] || ObjC.unwrap($.NSHomeDirectory()) + '/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons';
@@ -28,7 +28,7 @@ function run(args) {
   var root = doc.rootElement;
   if (!root || root.isNil() || ObjC.unwrap(root.name) !== 'jsplugins') throw new Error('publish.xml 缺少 jsplugins 根节点，未修改文件。');
   var folder = pkg.name + '_' + pkg.version, destination = target + '/' + folder;
-  var payload = ['index.html','main.js','ribbon.xml','js/font-audit-core.js','ui/panel.html','ui/panel.css','ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
+  var payload = ['index.html','main.js','ribbon.xml','js/font-audit-core.js','js/review-rules.js','js/document-review.js','ui/panel.html','ui/panel.css','ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
   var ownNodes = [], registrations = [];
   ['jsplugin','jspluginonline'].forEach(function (tag) {
     var nodes = ObjC.unwrap(root.elementsForName($(tag))) || [];
@@ -40,7 +40,8 @@ function run(args) {
     }
   });
   if (command === 'status') return JSON.stringify({registryPath: registryPath, registrations: registrations, filesPresent: payload.every(function (file) { return exists(destination + '/' + file); })});
-  if (command === 'install') payload.forEach(function (file) { if (!exists(rootPath + '/' + file)) throw new Error('缺少插件文件：' + file); });
+  if (command === 'install' || command === 'check') payload.forEach(function (file) { if (!exists(rootPath + '/' + file)) throw new Error('缺少插件文件：' + file); });
+  if (command === 'check') return '安装包与注册文件检查通过，尚未修改插件。';
   mkdir(target);
   var stamp = new Date().toISOString().replace(/[:.]/g, '-') + '-' + Math.random().toString(16).slice(2,10);
   var backup = target + '/.font-audit-backups/' + stamp;

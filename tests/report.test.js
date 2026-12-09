@@ -25,3 +25,41 @@ test('partial report records failure reason and manual standards without a globa
  const d=data();d.incomplete='扫描已取消';d.rules=require('../ui/audit-model.js').parseRules({mode:'rules',sizes:'16'});d.formats.items[0].rows[0].values={Size:12};
  const html=build(d);assert.match(html,/扫描已取消/);assert.match(html,/需关注的规范差异/);assert.match(html,/不符合/);assert.match(html,/允许字号：16/);
 });
+
+test('role review report preserves current-target evidence, coverage and template without executing supplied text',()=>{
+ const d=data();d.checks.push({key:'paragraphRoles',name:'段落角色与规范',enabled:true});d.formats.items.push({key:'paragraphRoles',status:'complete',rows:[{value:'第 1 段 · 字号 14 → 12',count:1,locations:[{start:0,end:6,label:'第 1 段'}],review:{current:'14 磅',expected:'12 磅',status:'不符合'},partial:false}]});
+ d.reviewSummary={summary:{paragraphs:1,suspects:0,ignored:0},coverage:{tableCells:0,runs:1,missing:['文本框未检查'],scope:'正文'},template:{name:'<script>bad</script>',mode:'rules',roles:{body:{sizes:[12]}}},overrides:{'0:6':'body'}};
+ const html=build(d);assert.match(html,/结构与角色审查/);assert.match(html,/14 磅 → 12 磅/);assert.match(html,/文本框未检查/);assert.match(html,/confirmedRoles/);assert.doesNotMatch(html,/<script>bad/);
+});
+
+test('native report save verifies disk contents, cancellation and unsupported hosts',async()=>{
+ const report=require('../ui/report.js');let writes=0,body='',path='';
+ const dialog={Show:()=>-1,SelectedItems:{Item:()=>'/tmp/扫描报告.html'}};
+ const env={Application:{FileDialog:type=>{assert.equal(type,2);return dialog;},FileSystem:{writeFileString:()=>{throw Error('path cannot contains /');},readFileString:()=>{throw Error('legacy read must not run');},writeAsBinaryString:(p,t)=>{writes++;path=p;body=t;},readAsBinaryString:()=>body}}};
+ assert.equal((await report.save('<html>中文 Aa 😀</html>','报告.html',env)).path,'/tmp/扫描报告.html');assert.equal(writes,1);assert.equal(path,'/tmp/扫描报告.html');assert.equal(Buffer.from(body,'latin1').toString('utf8'),'<html>中文 Aa 😀</html>');
+ dialog.Show=()=>0;assert.equal((await report.save('x','报告.html',env)).cancelled,true);assert.equal(writes,1);
+ await assert.rejects(report.save('x','报告.html',{}),/尚未保存/);
+ dialog.Show=()=>-1;env.Application.FileSystem.readAsBinaryString=()=>'';await assert.rejects(report.save('x','报告.html',env),/未能确认文件内容一致/);
+ dialog.SelectedItems.Item=()=>'/tmp/original.docx';await assert.rejects(report.save('x','报告.html',env),/无法检查/);assert.equal(writes,2);
+});
+
+test('report save handles Word suffixes and selects HTML filter without overwriting corrected targets',async()=>{
+ const report=require('../ui/report.js');let selected='/tmp/报告.html.docx',written='',body='';
+ const dialog={Show:()=>-1,SelectedItems:{Item:()=>selected},Filters:{Count:2,Item:i=>({Extensions:i===2?'*.htm;*.html':'*.docx'})}};
+ const fs={Exists:()=>false,writeAsBinaryString:(p,t)=>{written=p;body=t;},readAsBinaryString:()=>body};const env={Application:{FileDialog:()=>dialog,FileSystem:fs}};
+ assert.equal((await report.save('内容','报告.html',env)).path,'/tmp/报告.html');assert.equal(dialog.FilterIndex,2);
+ selected='/tmp/原文件.docx.html';assert.equal((await report.save('内容','报告.html',env)).path,selected);
+ selected='C:\\报告\\审计.html.docx';assert.equal((await report.save('内容','报告.html',env)).path,'C:\\报告\\审计.html');
+ selected='/tmp/报告';assert.equal((await report.save('内容','报告.html',env)).path,'/tmp/报告.html');
+ fs.Exists=()=>true;written='';await assert.rejects(report.save('内容','报告.html',env),/已存在/);assert.equal(written,'');
+});
+
+test('report verification accepts decoded UTF-8 text, BOM and delayed native reads but rejects corruption',async()=>{
+ const report=require('../ui/report.js'),html='<html>中文 😀</html>';let saved='',reads=0;
+ const fs={writeAsBinaryString:(p,b)=>{saved=b;},readAsBinaryString:()=>{reads++;return reads===1?'':html;}};
+ const env={Application:{FileDialog:()=>({Show:()=>-1,SelectedItems:{Item:()=>'/tmp/报告.html'}}),FileSystem:fs}};
+ await report.save(html,'报告.html',env);assert.equal(reads,2);
+ fs.readAsBinaryString=()=>'\ufeff'+html;await report.save(html,'报告.html',env);
+ fs.readAsBinaryString=()=>'\xef\xbb\xbf'+saved;await report.save(html,'报告.html',env);
+ fs.readAsBinaryString=()=>saved.slice(0,-1);await assert.rejects(report.save(html,'报告.html',env),/预期字节数/);
+});

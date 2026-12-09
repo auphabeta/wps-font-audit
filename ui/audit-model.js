@@ -1,8 +1,8 @@
 /* UI 与报告共享的状态、显示与规范判断。所有判断均针对显式设置的规范。 */
 (function(root){
   'use strict';
-  var names={font:'字体',size:'字号',color:'文字颜色',emphasis:'粗体 / 斜体 / 下划线',spacing:'字符间距',alignment:'对齐方式',lineSpacing:'行距',paragraphSpacing:'段前 / 段后',indent:'缩进',empty:'空段落',paper:'纸张尺寸与方向',margins:'页边距',sections:'分节设置',header:'页眉 / 页脚',pageNumber:'页码字段与编号',author:'作者 / 最后保存者',metadata:'文档元信息',comments:'批注',revisions:'修订',hidden:'隐藏文字',links:'超链接'};
-  var common=['font','size','alignment','lineSpacing','paragraphSpacing','indent','paper','margins'];
+  var names={font:'字体',size:'字号',color:'文字颜色',emphasis:'粗体 / 斜体 / 下划线',spacing:'字符间距',alignment:'对齐方式',lineSpacing:'行距',paragraphSpacing:'段前 / 段后',indent:'缩进',empty:'空段落',paper:'纸张尺寸与方向',margins:'页边距',sections:'分节设置',header:'页眉 / 页脚',pageNumber:'页码字段与编号',author:'作者 / 最后保存者',metadata:'文档元信息',comments:'批注',revisions:'修订',hidden:'隐藏文字',links:'超链接',paragraphRoles:'段落角色与规范',fakeIndent:'伪缩进',mixedFormatting:'段内混排',tableFormatting:'表格格式规范',scriptFonts:'中西文字体'};
+  var common=['font','size','alignment','lineSpacing','paragraphSpacing','indent','paper','margins','paragraphRoles','fakeIndent','mixedFormatting'];
   function preset(name){var result={};Object.keys(names).forEach(function(k){result[k]=name==='all'||(name==='common'?common.indexOf(k)>=0:k==='font');});return result;}
   function status(check,fonts,formats){
     if(!check.enabled)return '未启用';
@@ -10,7 +10,8 @@
     var item=formats&&formats.items.find(function(i){return i.key===check.key;});
     if(!item)return '未完成';
     if(item.status==='unavailable'||(item.status==='partial'&&!item.rows.length))return '无法读取';
-    return item.status==='partial'||item.rows.some(function(r){return r.partial;})?'部分完成':'已完成';
+    if(item.status==='partial'||item.rows.some(function(r){return r.partial;}))return '部分完成';
+    return item.rows.some(function(r){return r.review&&r.review.status==='待复核';})?'待复核':'已完成';
   }
   function cm(value){return (Number(value)*2.54/72).toFixed(2)+' 厘米';}
   function size(value){var labels={42:'初号',36:'小初',26:'一号',24:'小一',22:'二号',18:'小二',16:'三号',15:'小三',14:'四号',12:'小四',10.5:'五号',9:'小五',7.5:'六号',6.5:'小六',5.5:'七号',5:'八号'};return (labels[value]?labels[value]+'（':'')+value+' 磅'+(labels[value]?'）':'');}
@@ -38,6 +39,7 @@
   }
   function configured(rules,key){return rules&&rules.mode==='rules'&&({font:rules.fonts.length>0,size:rules.sizes.length>0,alignment:rules.alignment!=null,lineSpacing:rules.lineRule!=null,margins:Object.keys(rules.margins).length>0}[key]||false);}
   function judge(key,row,rules){
+    if(row.review)return row.review.status;
     if(!configured(rules,key))return '仅统计';
     if(row.partial)return '待复核';
     var v=row.values||{},match=true;

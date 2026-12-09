@@ -1,4 +1,4 @@
-# 文档格式审计 · v0.4.0-beta.5
+# 文档格式审计 · v0.5.0-beta.6
 
 ## 使用流程
 
@@ -24,11 +24,11 @@
 ## 人工规范首版
 
 - 支持允许字体列表、允许字号列表、指定对齐方式、指定行距类型和磅值、四边页边距。
-- 多个字体或字号均被允许，可作为标题等不同格式的显式例外；目前不自动识别标题/正文/表格用途，不支持按样式设置不同的数值标准。
+- 多个字体或字号均被允许。新增角色模板可为正文、标题和表格分别设置标准，详见 [角色审查指南](role-review.md)。全局标准与角色标准独立，避免同时配置互相矛盾的值。
 - 所填标准作用于该项目本次读取的全部范围；如标题与正文对齐方式不同，请暂不设置全局对齐要求。
 - 不填写目标值的项目仅统计。无法读取的属性标为待复核，不误判为符合。页边距允许约 0.01 厘米的换算误差，行距允许 0.1 磅误差，字号允许 0.01 磅误差。
 - 多倍行距的可选磅值使用桌面 WPS 原始 LineSpacing 单位，非直接倍数；不确定时留空，仅限制行距类型。
-- 结果表示与人工填写值的比较，不构成整份文档合格结论。不提供新的批量修复。
+- 结果表示与人工填写值的比较，不构成整份文档合格结论。角色模板中的部分问题可经预览后修复，页面/分节等全局项目仍只读。
 
 ## 进度、取消与结果有效性
 
@@ -47,7 +47,7 @@
 安装后需保存文档、完全退出并重启 WPS，才会加载新的离线注册。
 - Mac 新界面、真实属性读取、定位、HTML 下载、PDF 分页：待安装后实测。
 - Windows：已提供独立 Windows 安装/卸载/诊断脚本及 ZIP；临时目录集成测试与实际 Windows WPS 兼容、界面验收分别记录。Mac 包不能用于 Windows。
-- 不发布 GitHub，待实机检查完成后再考虑正式版本。
+- v0.4.0-beta.5 已发布；本次 v0.5.0-beta.6 为源码预览更新，安装包尚未发布到 Release。
 
 
 ## Windows 适配（beta.2）
@@ -66,3 +66,25 @@ Windows 使用独立 ZIP 和系统 PowerShell 5.1 脚本，提供 install.cmd、
 后续统一使用 `npm run package:all` 在 macOS 构建同版本双平台离线包。该命令同时更新 Mac 和 Windows 产物，任一失败会返回错误；Windows 构建机可单独使用 `package:win`。
 
 原生 Windows CI 记录：https://github.com/auphabeta/wps-font-audit/actions/runs/48232462135。本次验证同时修复了对可选 Get-FileHash 模块的依赖，改用 .NET SHA-256，以及跨平台路径分隔符处理。
+
+## 报告保存修复（v0.5.0-beta.2）
+
+原实现仅发起 Blob 网页下载，未验证宿主是否真正保存文件。现改用 WPS FileDialog 另存为 HTML，调用 FileSystem.writeFileString 写入后通过 readFileString 核对内容；只有校验一致才显示保存路径。取消、权限错误、接口缺失会在导出弹窗内提示，并保留重试入口，不显示成功。不自动保存或改动源文档。
+
+接口依据：[WPS 文件保存](https://open.wps.cn/documents/app-integration-dev/wps365/client/wpsoffice/jsapi/addin-api/FileSystem/member/writeFileString)、[文件选择窗口](https://open.wps.cn/documents/app-integration-dev/wps365/client/wpsoffice/jsapi/wps/Application/member/FileDialog)。新增模拟测试覆盖写入、读回失败、取消、接口缺失和弹窗提示；本次新保存链路尚待 Mac/Windows WPS 实机验收。
+
+## 完整路径保存兼容修复（v0.5.0-beta.3）
+
+用户实测 beta.2 的 writeFileString 在当前 WPS 中拒绝完整路径，报 `path cannot contains "/" or "\\"`。这是上一版接口选择错误，不是用户输入路径错误。新版不再调用旧的 writeFileString/readFileString，改用 writeAsBinaryString/readAsBinaryString，显式把 HTML 转为 UTF-8 字节串并逐字节读回比较；保留原来的保存路径和成功校验流程，不将文件移入缓存目录。中文和补充平面字符（如 emoji）均有编码回归验证。宿主不提供二进制接口时明确失败，不宣称保存完成。
+
+接口依据：[二进制写入](https://open.wps.cn/documents/app-integration-dev/wps365/client/wpsoffice/jsapi/addin-api/FileSystem/member/writeAsBinaryString)、[二进制读取](https://open.wps.cn/documents/app-integration-dev/wps365/client/wpsoffice/jsapi/addin-api/FileSystem/member/readAsBinaryString)。[WPS 社区同类问题](https://bbs.wps.cn/topic/91347)与用户错误一致。新版仍需 WPS 宿主实测，模拟接口不能保证所有版本的文件权限和接口实现。
+
+## 保存窗口后缀兼容（v0.5.0-beta.4）
+
+报告建议文件名不再保留源文件末尾的 .docx/.doc/.wps。尝试选中宿主已有的 HTML 保存筛选器。合法的 .docx.html 文件名仍保留；若宿主返回 .html.docx/.html.doc/.html.wps，移除自动追加的 Word 后缀；其他没有 HTML 扩展名的路径追加 .html，不覆盖原 Word 文件。改写后先用 Exists/existsSync 确认目标不存在；存在或无法确认时拒绝写入并提示换名或选择 HTML 类型。自动测试覆盖 Mac/Windows 路径、双后缀、无扩展名及目标存在保护；宿主保存窗口仍需实机验证。
+
+## 报告读回兼容（v0.5.0-beta.5）
+
+用户反馈 beta.4 写入后校验失败。本机下载目录发现生成的 HTML，严格 UTF-8 解码成功，含完整 HTML 结尾，无 NUL 或替代字符；这只能证明文件结构与编码完整，不能证明与当次扫描快照逐字一致。旧错误不应直接归因为权限问题。
+
+校验兼容逐字节二进制字符串、UTF-8 解码后的文本及 BOM，仍以内容完整相等为成功条件。对暂未完成的宿主写入最多重读五次，总等待约 1.5 秒，不重写文件。不一致时显示文件路径、读回类型与长度及预期字节数，明确区分写入调用与校验结果。模拟测试覆盖文本/BOM/延迟读回和截断拒绝；本版宿主返回形式仍待实机确认。

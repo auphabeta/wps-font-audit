@@ -25,3 +25,7 @@ test('manual rules support allowed alternatives, tolerances and unknown properti
 test('invalid rules are rejected rather than silently converted into requirements',()=>{
  for(const input of [{sizes:'小四'},{TopMargin:'-1'},{lineRule:'4',lineValue:'NaN'},{lineRule:'0',lineValue:'28'},{alignment:'999'}])assert.throws(()=>model.parseRules(input));
 });
+
+test('readable manual review findings are distinct from incomplete host reads',()=>{
+ assert.equal(model.status({key:'fakeIndent',enabled:true},null,{items:[{key:'fakeIndent',status:'complete',rows:[{partial:false,review:{status:'待复核'}}]}]}),'待复核');
+});

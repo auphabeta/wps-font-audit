@@ -3,20 +3,22 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','reportIncludeMetadata','reportIncludeSamples','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','reportIncludeMetadata','reportIncludeSamples','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   document.getElementById('pluginVersion').textContent = window.FontAudit && window.FontAudit.VERSION ? 'v' + window.FontAudit.VERSION : '版本未知';
-  var model=window.AuditModel;
+  var model=window.AuditModel,reviewModel=window.WordReviewRules;
+  var reviewTemplate=reviewModel.normalize({}),draftTemplate=null,editingRole='body',reviewResult=null,reviewOverrides={},reviewSelection={},formatFixToken=null;
+  var templatesKey='font-audit-review-templates-v1';
   var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='';
   var ruleInput={mode:'distribution'}, rules=model.parseRules(ruleInput);
   var configKey = 'font-audit-settings-v1';
   var config = {font: true}, draft = null, formatResult = null, reportSnapshot = null;
-  var auditKeys = ['font','size','color','emphasis','spacing','alignment','lineSpacing','paragraphSpacing','indent','empty','paper','margins','sections','header','pageNumber','author','metadata','comments','revisions','hidden','links'];
+  var auditKeys = ['paragraphRoles','fakeIndent','mixedFormatting','tableFormatting','scriptFonts','font','size','color','emphasis','spacing','alignment','lineSpacing','paragraphSpacing','indent','empty','paper','margins','sections','header','pageNumber','author','metadata','comments','revisions','hidden','links'];
   function enabledCount() {return auditKeys.filter(function(k){return config[k];}).length;}
   try {
     var stored = JSON.parse(window.localStorage.getItem(configKey));
-    if (stored && stored.version === 1) {auditKeys.forEach(function(k){if(typeof stored[k] === 'boolean') config[k]=stored[k];});if(stored.rules){try{rules=model.parseRules(stored.rules);ruleInput=stored.rules;}catch(ignore){}}}
+    if (stored && stored.version === 1) {auditKeys.forEach(function(k){if(typeof stored[k] === 'boolean') config[k]=stored[k];});if(stored.rules){try{rules=model.parseRules(stored.rules);ruleInput=stored.rules;}catch(ignore){}}if(stored.reviewTemplate){try{reviewTemplate=reviewModel.normalize(stored.reviewTemplate);}catch(ignore){}}}
   } catch (e) {}
   var auditGroups = [
     ['字体与字符', [['font','字体',true],['size','字号'],['color','文字颜色'],['emphasis','粗体 / 斜体 / 下划线'],['spacing','字符间距']]],
@@ -24,6 +26,7 @@
     ['页面与分节', [['paper','纸张尺寸与方向'],['margins','页边距'],['sections','分节设置']]],
     ['页眉页脚与页码', [['header','页眉 / 页脚'],['pageNumber','页码字段与编号']]],
     ['文档信息', [['author','作者 / 最后保存者'],['metadata','标题 / 主题等元信息']]],
+    ['结构与角色', [['paragraphRoles','段落角色与规范'],['fakeIndent','伪缩进'],['mixedFormatting','段内混排'],['tableFormatting','表格格式规范'],['scriptFonts','中西文字体']]],
     ['清理检查', [['comments','批注'],['revisions','修订'],['hidden','隐藏文字'],['links','超链接']]]
   ];
   function renderScope() {
@@ -77,7 +80,7 @@
     if (state.busy) return;
     settingsReturn = document.activeElement;
     closeTargetMenu();
-    draft = Object.assign({},config); renderSettings();fillRuleInputs(ruleInput);
+    draft = Object.assign({},config);draftTemplate=reviewModel.normalize(reviewTemplate);renderSettings();fillRuleInputs(ruleInput);fillTemplateInputs();renderTemplateOptions();
     els.settingsMessage.textContent = '新增审计仅支持文字；完整检查耗时较长。未填写规范的项目仅统计。';
     els.settingsPanel.hidden = false;
     if (els.settingsCard.focus) els.settingsCard.focus();
@@ -90,7 +93,7 @@
   els.auditScope.addEventListener('click', openSettings);
   els.btnSettingsClose.addEventListener('click', closeSettings);
   els.btnSettingsCancel.addEventListener('click', closeSettings);
-  els.btnSettingsDefault.addEventListener('click', function () {draft = model.preset('font');fillRuleInputs({mode:'distribution'});renderSettings();});
+  els.btnSettingsDefault.addEventListener('click', function () {draft = model.preset('font');draftTemplate=reviewModel.normalize({});fillRuleInputs({mode:'distribution'});fillTemplateInputs();renderSettings();});
   if(document.addEventListener)document.addEventListener('click',function(event){var button=event.target.closest('[data-preset]');if(button&&draft){draft=model.preset(button.getAttribute('data-preset'));renderSettings();}});
   els.auditOptions.addEventListener('change', function (event) {
     var key=event.target.getAttribute('data-audit'); if (draft && auditKeys.indexOf(key)>=0) draft[key] = event.target.checked;
@@ -99,16 +102,36 @@
   function fillRuleInputs(input){Object.keys(ruleBindings).forEach(function(k){els[ruleBindings[k]].value=input[k]==null?(k==='mode'?'distribution':''):input[k];});}
   function saveSettings(andScan){
     var input={};Object.keys(ruleBindings).forEach(function(k){input[k]=els[ruleBindings[k]].value;});
-    var parsed;try{parsed=model.parseRules(input);}catch(e){els.settingsMessage.textContent=e.message;return;}
+    var parsed,prepared;try{parsed=model.parseRules(input);prepared=readTemplateDraft(input);}catch(e){els.settingsMessage.textContent=e.message;return;}
     if(!auditKeys.some(function(k){return draft[k];})&&andScan){els.settingsMessage.textContent='请至少启用一项审计。';return;}
-    try{window.localStorage.setItem(configKey,JSON.stringify(Object.assign({version:1,rules:input},draft)));}catch(e){els.settingsMessage.textContent='无法保存本机设置，请检查存储权限后重试。';return;}
-    var changed=auditKeys.some(function(k){return !!config[k]!==!!draft[k];})||JSON.stringify(rules)!==JSON.stringify(parsed);
-    config=Object.assign({},draft);ruleInput=input;rules=parsed;if(changed&&session)configChanged=true;
+    try{window.localStorage.setItem(configKey,JSON.stringify(Object.assign({version:1,rules:input,reviewTemplate:prepared},draft)));}catch(e){els.settingsMessage.textContent='无法保存本机设置，请检查存储权限后重试。';return;}
+    var changed=auditKeys.some(function(k){return !!config[k]!==!!draft[k];})||JSON.stringify(rules)!==JSON.stringify(parsed)||JSON.stringify(reviewTemplate)!==JSON.stringify(prepared);
+    config=Object.assign({},draft);ruleInput=input;rules=parsed;reviewTemplate=prepared;if(changed&&session)configChanged=true;
     closeSettings();renderScope();controls();status(changed?'设置已保存，重新扫描后应用。':'设置已保存。','success');
     if(andScan)return scan();
   }
   els.btnSettingsSave.addEventListener('click',function(){saveSettings(false);});
   els.btnSettingsScan.addEventListener('click',function(){return saveSettings(true);});
+  var roleBindings={cnFonts:'roleCnFonts',enFonts:'roleEnFonts',sizes:'roleSizes',alignment:'roleAlignment',lineRule:'roleLine',lineValue:'roleLineValue',indentChars:'roleIndentChars',firstLinePt:'roleFirstLine',spaceBefore:'roleBefore',spaceAfter:'roleAfter'};
+  function fillRoleInputs(role){editingRole=role;els.roleSelect.value=role;var values=draftTemplate.roles[role]||{};Object.keys(roleBindings).forEach(function(k){var value=values[k];els[roleBindings[k]].value=Array.isArray(value)?value.join(', '):value==null?'':value;});}
+  function saveRoleDraft(){var candidate=JSON.parse(JSON.stringify(draftTemplate)),values={};Object.keys(roleBindings).forEach(function(k){values[k]=els[roleBindings[k]].value;});candidate.roles[editingRole]=values;draftTemplate=reviewModel.normalize(candidate);}
+  function fillTemplateInputs(){els.templateName.value=draftTemplate.name;els.templateFirstRow.checked=draftTemplate.firstRowHeader;els.templateStyleRoles.value=Object.keys(draftTemplate.styleRoles).map(function(k){return k+'='+draftTemplate.styleRoles[k];}).join('\n');fillRoleInputs('body');}
+  function readTemplateDraft(globalInput){
+    saveRoleDraft();var candidate=JSON.parse(JSON.stringify(draftTemplate));candidate.checks=Object.assign({},draft);candidate.name=els.templateName.value;candidate.mode=globalInput.mode;candidate.global=globalInput;candidate.firstRowHeader=els.templateFirstRow.checked;candidate.styleRoles={};
+    els.templateStyleRoles.value.split(/\r?\n/).forEach(function(line){if(!line.trim())return;var at=line.lastIndexOf('=');if(at<1)throw Error('样式映射请使用“样式名=角色”');var name=line.slice(0,at).trim(),role=line.slice(at+1).trim();Object.keys(reviewModel.roles).forEach(function(k){if(reviewModel.roles[k]===role)role=k;});if(['__proto__','prototype','constructor'].indexOf(name)>=0)throw Error('样式名无效');candidate.styleRoles[name]=role;});
+    return reviewModel.normalize(candidate);
+  }
+  function globalInputs(){var input={};Object.keys(ruleBindings).forEach(function(k){input[k]=els[ruleBindings[k]].value;});model.parseRules(input);return input;}
+  function savedTemplates(){var raw=JSON.parse(window.localStorage.getItem(templatesKey)||'[]');if(!Array.isArray(raw)||raw.length>30)throw Error('本机模板列表无效');return raw.map(reviewModel.normalize);}
+  function renderTemplateOptions(){try{els.templateSelect.innerHTML='<option value="">选择本机模板</option>'+savedTemplates().map(function(t,i){return '<option value="'+i+'">'+escapeHtml(t.name)+'</option>';}).join('');}catch(e){els.settingsMessage.textContent=e.message;}}
+  function templateAction(task){try{task();}catch(e){els.settingsMessage.textContent=e.message||String(e);}}
+  function downloadText(text,name,type){var blob=new Blob([text],{type:type||'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);}
+  els.roleSelect.addEventListener('change',function(){var next=els.roleSelect.value;templateAction(function(){saveRoleDraft();fillRoleInputs(next);});if(editingRole!==next)els.roleSelect.value=editingRole;});
+  els.btnSaveTemplate.addEventListener('click',function(){templateAction(function(){var t=readTemplateDraft(globalInputs()),templates=savedTemplates().filter(function(p){return p.name!==t.name;});if(templates.length>=30)throw Error('最多保存 30 个模板');templates.push(t);window.localStorage.setItem(templatesKey,JSON.stringify(templates));renderTemplateOptions();els.settingsMessage.textContent='模板已保存到本机；点击“保存”或“保存并扫描”应用当前设置。';});});
+  els.btnLoadTemplate.addEventListener('click',function(){templateAction(function(){if(els.templateSelect.value==='')throw Error('请先选择模板');var t=savedTemplates()[Number(els.templateSelect.value)];if(!t)throw Error('模板不存在');draftTemplate=t;if(Object.keys(t.checks).length){draft=model.preset('font');Object.keys(t.checks).forEach(function(k){draft[k]=t.checks[k];});renderSettings();}fillRuleInputs(Object.assign({mode:t.mode},t.global));fillTemplateInputs();els.settingsMessage.textContent='模板已载入，保存设置后应用。';});});
+  els.btnExportTemplate.addEventListener('click',function(){templateAction(function(){var t=readTemplateDraft(globalInputs());downloadText(reviewModel.exportTemplate(t),t.name.replace(/[\\/:*?"<>|]/g,'_')+'.json');els.settingsMessage.textContent='已发起模板下载，文件仅含规则。';});});
+  els.btnImportTemplate.addEventListener('click',function(){if(els.templateFile.click)els.templateFile.click();});
+  els.templateFile.addEventListener('change',async function(){try{var file=els.templateFile.files&&els.templateFile.files[0];if(!file)return;if(file.size>128000)throw Error('模板文件不能超过 128 KB');var text=typeof file.text==='function'?await file.text():await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result);};reader.onerror=reject;reader.readAsText(file);});var t=reviewModel.importTemplate(text);model.parseRules(t.global);draftTemplate=t;if(Object.keys(t.checks).length){draft=model.preset('font');Object.keys(t.checks).forEach(function(k){draft[k]=t.checks[k];});renderSettings();}fillRuleInputs(Object.assign({mode:t.mode},t.global));fillTemplateInputs();els.settingsMessage.textContent='模板已导入，检查规则并保存后应用。';}catch(e){els.settingsMessage.textContent=e.message||'模板导入失败';}finally{els.templateFile.value='';}});
   renderScope();
   var colors = [
     [7,'黄色','#ffff00'],[4,'鲜绿色','#00ff00'],[3,'青绿色','#00ffff'],[5,'粉红色','#ff00ff'],
@@ -145,6 +168,8 @@
     els.btnSettings.disabled = state.busy;
     els.auditScope.disabled = state.busy;
     els.btnView.disabled = state.busy || !state.result;
+    els.btnUndoFormat.disabled=state.busy;els.btnExportFormatBackup.disabled=state.busy;
+    els.reviewActions.hidden=!reviewResult;var selectedCount=Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}).length;els.reviewSelectionCount.textContent='已选 '+selectedCount+' 项修复';els.btnPreviewSelected.disabled=state.busy||!selectedCount||!!resultStale||configChanged;
     els.btnReport.disabled = state.busy || !reportSnapshot;
     els.btnExport.disabled = state.busy || !state.result || !state.result.fonts.length;
     els.btnHighlight.disabled = state.busy || !!resultStale || !font || state.result.host !== 'wps';
@@ -284,15 +309,15 @@
   els.btnCancelScan.addEventListener('click',function(){cancelScan=true;els.btnCancelScan.disabled=true;els.scanProgressDetail.textContent='正在等待安全检查点停止…';});
   function captureReport(error){
     if(!state.result&&(!formatResult||!formatResult.items.length))return;
-    reportSnapshot=JSON.parse(JSON.stringify({documentName:formatResult?formatResult.documentName:state.result.documentName,scannedAt:new Date().toLocaleString('zh-CN'),version:window.FontAudit.VERSION,fonts:state.result,formats:formatResult,checks:session.checks,rules:session.rules,incomplete:error||''}));
+    reportSnapshot=JSON.parse(JSON.stringify({documentName:formatResult?formatResult.documentName:state.result.documentName,scannedAt:session.scannedAt||(session.scannedAt=new Date().toLocaleString('zh-CN')),version:window.FontAudit.VERSION,fonts:state.result,formats:formatResult,checks:session.checks,rules:session.rules,incomplete:error||'',reviewSummary:reviewResult?{summary:reviewResult.summary,coverage:reviewResult.coverage,template:session.reviewTemplate,overrides:reviewOverrides}:null}));
   }
   async function refreshScan() {
     if(!enabledCount()){status('请先在设置中启用审计内容。');return;}
     hideProgress();els.replaceConfirm.hidden=true;
     cancelScan=false;scanStarted=Date.now();els.scanProgress.hidden=false;els.btnCancelScan.disabled=false;
-    reportSnapshot=null;formatResult=null;configChanged=false;resultStale='';
+    reportSnapshot=null;formatResult=null;reviewResult=null;reviewOverrides={};reviewSelection={};formatFixToken=null;els.formatFixDialog.hidden=true;configChanged=false;resultStale='';
     state.result=null;state.selected='';state.position=-1;
-    session={checks:auditKeys.map(function(key){return {key:key,name:auditName(key),enabled:!!config[key]};}),rules:JSON.parse(JSON.stringify(rules))};
+    session={checks:auditKeys.map(function(key){return {key:key,name:auditName(key),enabled:!!config[key]};}),rules:JSON.parse(JSON.stringify(rules)),reviewTemplate:reviewModel.normalize(reviewTemplate)};
     els.fontList.innerHTML='<div class="empty">正在读取文档字体…</div>';
     ['sumFonts','sumChars','sumLocations'].forEach(function(id){els[id].textContent='—';});
     renderDetail();renderFormats();renderNavigation();status('正在扫描，请保持当前文档不变…','busy');
@@ -302,19 +327,28 @@
       if(config.font){updateScanProgress('正在读取字体',null);var result=await window.FontAudit.scan({shouldCancel:function(){return cancelScan;},onProgress:function(p){stopCheck();updateScanProgress(p.phase==='chunk'?'正在读取字体：'+number(p.scanned)+' / '+number(p.total):'正在读取字体',p.phase==='chunk'&&p.total?Math.min(100,p.scanned/p.total*100):null);}});applyResult(result);}
       else{els.documentName.textContent='正在检查文档格式';els.sumHost.textContent='WPS 文字';els.listCount.textContent='未检查';els.fontList.innerHTML='<div class="empty">字体审计未启用。</div>';renderDetail();}
       stopCheck();
-      if(auditKeys.some(function(k){return k!=='font'&&config[k];})){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(config,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
+      var standard={};auditKeys.forEach(function(k){if(k!=='font'&&reviewModel.keys.indexOf(k)<0&&config[k])standard[k]=true;});if(Object.keys(standard).length){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(standard,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
+      if(reviewModel.keys.some(function(k){return config[k];})){updateScanProgress('正在进行结构与角色审查',null);reviewResult=await window.DocumentReview.scan(config,session.reviewTemplate,{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result,requireFormatSnapshot:!!formatResult&&formatResult.items.length>0,onProgress:function(message){updateScanProgress(message,null);}});mergeReviewResult();}
       stopCheck();captureReport();
       if(formatResult)els.documentName.textContent=formatResult.documentName;
       status(state.result&&state.result.warnings.length?state.result.warnings.join(' '):'扫描完成。按分类查看结果；未配置规范的项目仅统计。','success');
+      return true;
     }catch(e){
       if(e.code==='DOCUMENT_CHANGED'){state.result=null;formatResult=null;reportSnapshot=null;resultStale='扫描期间文档变化，结果已丢弃，请重新扫描。';}
       else{if(e.partialResult)formatResult=e.partialResult;captureReport(e.message||String(e));}
       status((e.message||String(e))+(reportSnapshot?'。已完成分类已保留，可导出带未完成说明的报告。':'。请重新扫描。'),'error');
       if(!state.result)els.fontList.innerHTML='<div class="empty">字体扫描未完成，请重试。</div>';
+      return false;
     }finally{clearInterval(timer);els.scanProgress.hidden=true;renderDetail();renderFormats();renderScope();}
   }
   function auditName(key) {
     var name=key; auditGroups.forEach(function(group){group[1].forEach(function(item){if(item[0]===key)name=item[1];});}); return name;
+  }
+  function mergeReviewResult(){if(!reviewResult)return;if(!formatResult)formatResult={documentName:reviewResult.documentName,items:[]};formatResult.items=formatResult.items.filter(function(i){return reviewModel.keys.indexOf(i.key)<0;}).concat(reviewResult.items);}
+  function roleSelectHtml(id,current){return '<select data-review-role="'+escapeHtml(id)+'" aria-label="人工确认段落角色"><option value="">保持自动识别</option>'+Object.keys(reviewModel.roles).filter(function(k){return k!=='suspect';}).map(function(k){return '<option value="'+k+'"'+(reviewOverrides[id]===k?' selected':'')+'>'+escapeHtml(reviewModel.roles[k])+'</option>';}).join('')+'</select>';}
+  function reviewRowHtml(row){
+    if(row.review){var issue=row.review;return '<div class="review-label">'+escapeHtml(issue.where)+' · '+escapeHtml(issue.roleLabel)+'</div><div class="issue-values"><div><small>当前</small>'+escapeHtml(issue.current)+'</div><div><small>目标 / 建议</small>'+escapeHtml(issue.expected)+'</div></div>'+(issue.repairable?'<label class="review-check"><input type="checkbox" data-review-select="'+escapeHtml(issue.id)+'"'+(reviewSelection[issue.id]?' checked':'')+'>加入选中修复</label><button type="button" data-preview-review="'+escapeHtml(issue.id)+'">预览此项修复</button>':'<small class="muted">'+(issue.status==='符合'?'符合已配置的这一项规则':'仅检查 / 人工复核；不自动删除文字或处理不确定角色')+'</small>');}
+    return row.paragraphId?'<div class="issue-role"><span>角色：'+escapeHtml(reviewModel.roles[row.role]||'—')+'</span>'+roleSelectHtml(row.paragraphId,row.role)+'</div>':'';
   }
   function renderFormats() {
     els.formatResults.hidden=activeAudit==='overview'||activeAudit==='font';
@@ -325,11 +359,11 @@
     var entries=item.rows.map(function(row,index){return {row:row,index:index,judge:model.judge(item.key,row,session&&session.rules)};}).filter(function(e){return (model.pretty(item.key,e.row)+' '+e.judge).toLowerCase().indexOf(resultQuery.toLowerCase())>=0;});
     entries.sort(function(a,b){return resultOrder==='name'?model.pretty(item.key,a.row).localeCompare(model.pretty(item.key,b.row)):(resultOrder==='attention'?({不符合:0,待复核:1,仅统计:2,符合:3}[a.judge]-{不符合:0,待复核:1,仅统计:2,符合:3}[b.judge])||b.row.count-a.row.count:b.row.count-a.row.count);});
     var pages=Math.max(1,Math.ceil(entries.length/20));resultPage=Math.min(resultPage,pages-1);
-    els.formatResults.innerHTML='<div class="section-heading"><h2>'+escapeHtml(auditName(item.key))+'</h2><span>'+stateLabel+'</span></div><p class="muted">'+escapeHtml(model.ruleSummary(session&&session.rules))+'</p><p class="muted">数量为片段 / 项目数，不是问题数量。位置最多保留每种格式前 100 处。</p>'+(stateLabel!=='已完成'?'<p class="config-notice">部分内容无法读取，不可据此断言不存在问题。</p>':'')+'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性、格式或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>数量 ↓</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注优先</option></select></div>'+entries.slice(resultPage*20,resultPage*20+20).map(function(entry){var row=entry.row;return '<article class="format-row"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><strong>'+escapeHtml(model.pretty(item.key,row))+'</strong><span>'+number(row.count)+' 个片段 / 项目</span><details class="raw-values"><summary>查看原始属性</summary>'+escapeHtml(row.value)+'</details><details class="position-list"><summary>位置记录（'+row.locations.length+'）</summary>'+row.locations.map(function(loc,l){return Number.isFinite(loc.start)&&Number.isFinite(loc.end)?'<button type="button" data-format-row="'+entry.index+'" data-format-location="'+l+'">'+escapeHtml(loc.label)+'</button>':'<small>'+escapeHtml(loc.label)+'</small>';}).join('')+'</details></article>';}).join('')+(entries.length?'':'<div class="empty">'+(resultQuery?'没有匹配结果。':'本次范围内未发现项目。')+'</div>')+'<div class="result-page"><button type="button" data-result-page="-1"'+(resultPage===0?' disabled':'')+'>上一页</button><small>'+ (resultPage+1)+' / '+pages+' 页 · '+entries.length+' 项格式</small><button type="button" data-result-page="1"'+(resultPage===pages-1?' disabled':'')+'>下一页</button></div>';
+    els.formatResults.innerHTML='<div class="section-heading"><h2>'+escapeHtml(auditName(item.key))+'</h2><span>'+stateLabel+'</span></div><p class="muted">'+escapeHtml(model.ruleSummary(session&&session.rules))+'</p><p class="muted">数量为片段 / 项目数，不是问题数量。位置最多保留每种格式前 100 处。</p>'+(['部分完成','无法读取','未完成'].indexOf(stateLabel)>=0?'<p class="config-notice">部分内容无法读取，不可据此断言不存在问题。</p>':stateLabel==='待复核'?'<p class="config-notice">存在需人工确认的项目，不代表这些差异都是错误。</p>':'')+'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性、格式或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>数量 ↓</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注优先</option></select></div>'+entries.slice(resultPage*20,resultPage*20+20).map(function(entry){var row=entry.row;return '<article class="format-row"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><strong>'+escapeHtml(row.review?row.review.title:model.pretty(item.key,row))+'</strong>'+ (reviewModel.keys.indexOf(item.key)>=0?reviewRowHtml(row):'')+'<span>'+number(row.count)+' 个片段 / 项目</span><details class="raw-values"><summary>查看原始属性</summary>'+escapeHtml(row.value)+'</details><details class="position-list"><summary>位置记录（'+row.locations.length+'）</summary>'+row.locations.map(function(loc,l){return Number.isFinite(loc.start)&&Number.isFinite(loc.end)?'<button type="button" data-format-row="'+entry.index+'" data-format-location="'+l+'">'+escapeHtml(loc.label)+'</button>':'<small>'+escapeHtml(loc.label)+'</small>';}).join('')+'</details></article>';}).join('')+(entries.length?'':'<div class="empty">'+(resultQuery?'没有匹配结果。':'本次范围内未发现项目。')+'</div>')+'<div class="result-page"><button type="button" data-result-page="-1"'+(resultPage===0?' disabled':'')+'>上一页</button><small>'+ (resultPage+1)+' / '+pages+' 页 · '+entries.length+' 项格式</small><button type="button" data-result-page="1"'+(resultPage===pages-1?' disabled':'')+'>下一页</button></div>';
   }
   els.formatResults.addEventListener('input',function(event){if(event.target.id==='formatSearch'){var cursor=event.target.selectionStart;resultQuery=event.target.value;resultPage=0;renderFormats();var input=document.getElementById('formatSearch');if(input&&input.focus){input.focus();if(input.setSelectionRange)input.setSelectionRange(cursor,cursor);}}});
-  els.formatResults.addEventListener('change',function(event){if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;renderFormats();}});
-  els.formatResults.addEventListener('click',function(event){var page=event.target.closest('[data-result-page]');if(page){resultPage+=Number(page.getAttribute('data-result-page'));renderFormats();return;}var button=event.target.closest('[data-format-location]');if(!button||state.busy||!formatResult||resultStale)return;var item=formatResult.items.find(function(i){return i.key===activeAudit;}),loc=item.rows[Number(button.getAttribute('data-format-row'))].locations[Number(button.getAttribute('data-format-location'))];action(async function(){await window.DocumentAudit.locate(loc);status('已定位：'+loc.label,'success');});});
+  els.formatResults.addEventListener('change',function(event){if(event.target.getAttribute&&event.target.getAttribute('data-review-select')){reviewSelection[event.target.getAttribute('data-review-select')]=event.target.checked;controls();return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-role')){if(state.busy||!reviewResult||resultStale)return;var id=event.target.getAttribute('data-review-role');if(event.target.value)reviewOverrides[id]=event.target.value;else delete reviewOverrides[id];reviewResult=window.DocumentReview.evaluate(session.reviewTemplate,session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{}),reviewOverrides);reviewSelection={};formatFixToken=null;mergeReviewResult();captureReport();renderFormats();controls();return;}if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;renderFormats();}});
+  els.formatResults.addEventListener('click',function(event){var previewButton=event.target.closest('[data-preview-review]');if(previewButton)return previewReview([previewButton.getAttribute('data-preview-review')]);var page=event.target.closest('[data-result-page]');if(page){resultPage+=Number(page.getAttribute('data-result-page'));renderFormats();return;}var button=event.target.closest('[data-format-location]');if(!button||state.busy||!formatResult||resultStale)return;var item=formatResult.items.find(function(i){return i.key===activeAudit;}),loc=item.rows[Number(button.getAttribute('data-format-row'))].locations[Number(button.getAttribute('data-format-location'))];action(async function(){if(reviewModel.keys.indexOf(activeAudit)>=0)await window.DocumentReview.locate(loc);else await window.DocumentAudit.locate(loc);status('已定位：'+loc.label,'success');});});
   async function scan() {return action(refreshScan);}
   async function navigate(index) {
     if(resultStale){status(resultStale,'error');return;}
@@ -343,19 +377,22 @@
       status('已定位到 ' + font.name + ' 的第 ' + (next + 1) + ' 处 · ' + locationLabel(font.locations[next]), 'success');
     });
   }
-  function exportReport() {
-    if(state.busy || !reportSnapshot)return;
+  async function exportReport() {
+    if(state.busy || !reportSnapshot || els.btnReportDownload.disabled)return;
+    els.btnReportDownload.disabled=true;
     try {
-      var html=window.AuditReport.build(reportSnapshot,{includeMetadata:els.reportIncludeMetadata.checked,includeSamples:els.reportIncludeSamples.checked}),blob=new Blob([html],{type:'text/html;charset=utf-8'});
-      var url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download='文档扫描报告-'+reportSnapshot.documentName.replace(/[\\/:*?"<>|]/g,'_')+'.html';
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(function(){URL.revokeObjectURL(url);},1500);
+      els.reportMessage.textContent='正在打开报告保存窗口，请选择保存位置…';
+      status(els.reportMessage.textContent);
+      var html=window.AuditReport.build(reportSnapshot,{includeMetadata:els.reportIncludeMetadata.checked,includeSamples:els.reportIncludeSamples.checked});
+      var name='文档扫描报告-'+String(reportSnapshot.documentName||'未命名文档').replace(/\.(?:docx?|wps)$/i,'').replace(/[\\/:*?"<>|]/g,'_')+'.html';
+      var saved=await window.AuditReport.save(html,name);
+      if(saved.cancelled){els.reportMessage.textContent='已取消保存报告，可重新选择保存位置。';status(els.reportMessage.textContent);return;}
       els.reportOptions.hidden=true;
-      status('已发起报告下载。打开 HTML 报告可打印或保存为 PDF；报告记录的是扫描完成时的结果。','success');
-    } catch(e){status('报告导出失败：'+(e.message||String(e)),'error');}
+      status('报告已保存至：'+saved.path+'。请用浏览器打开，可打印为 PDF。','success');
+    } catch(e){els.reportMessage.textContent='报告导出失败：'+(e.message||String(e));status(els.reportMessage.textContent,'error');}
+    finally{els.btnReportDownload.disabled=false;}
   }
-  els.btnReport.addEventListener('click',function(){if(!reportSnapshot||state.busy)return;els.reportIncludeMetadata.checked=false;els.reportIncludeSamples.checked=false;els.reportOptions.hidden=false;if(els.reportOptionsCard.focus)els.reportOptionsCard.focus();});
+  els.btnReport.addEventListener('click',function(){if(!reportSnapshot||state.busy)return;els.reportIncludeMetadata.checked=false;els.reportIncludeSamples.checked=false;els.reportMessage.textContent='点击另存为，选择保存位置。仅在文件写入并校验后显示保存成功。';els.reportOptions.hidden=false;if(els.reportOptionsCard.focus)els.reportOptionsCard.focus();});
   els.btnReportCancel.addEventListener('click',function(){els.reportOptions.hidden=true;if(els.btnReport.focus)els.btnReport.focus();});
   els.btnReportDownload.addEventListener('click',exportReport);
   function csvCell(value) {
@@ -459,6 +496,7 @@
   }
   els.btnDismissProgress.addEventListener('click', function () {if (!state.busy) hideProgress();});
   window.addEventListener('keydown', function (event) {
+    if(!els.formatFixDialog.hidden){if(event.key==='Escape'&&!state.busy){event.preventDefault();closeFormatFix();}if(event.key==='Tab'&&els.formatFixCard.querySelectorAll){var buttons=els.formatFixCard.querySelectorAll('button:not(:disabled),input:not(:disabled)'),firstFix=buttons[0],lastFix=buttons[buttons.length-1];if(event.shiftKey&&(document.activeElement===firstFix||document.activeElement===els.formatFixCard)){event.preventDefault();lastFix.focus();}else if(!event.shiftKey&&(document.activeElement===lastFix||document.activeElement===els.formatFixCard)){event.preventDefault();firstFix.focus();}}return;}
     if(!els.reportOptions.hidden){if(event.key==='Escape'){event.preventDefault();els.reportOptions.hidden=true;if(els.btnReport.focus)els.btnReport.focus();}if(event.key==='Tab'&&els.reportOptionsCard.querySelectorAll){var nodes=els.reportOptionsCard.querySelectorAll('button,input'),first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&(document.activeElement===first||document.activeElement===els.reportOptionsCard)){event.preventDefault();last.focus();}else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===els.reportOptionsCard)){event.preventDefault();first.focus();}}return;}
     if (!els.settingsPanel.hidden) {
       if (event.key === 'Escape') {event.preventDefault(); closeSettings();}
@@ -503,7 +541,7 @@
   els.btnReplaceConfirm.addEventListener('click', function () {return action(async function () {
     if (els.replaceConfirm.hidden || !selected()) return;
     els.replaceConfirm.hidden = true;
-    reportSnapshot=null;formatResult=null;renderFormats();
+    reportSnapshot=null;formatResult=null;reviewResult=null;reviewSelection={};formatFixToken=null;renderFormats();
     status('正在替换字体并验证结果…', 'busy');
     if (dismissProgressTimer !== null) clearTimeout(dismissProgressTimer);
     dismissProgressTimer = null;
@@ -542,6 +580,15 @@
       throw e;
     }
   });});
+  function showFormatProgress(p){showReplaceProgress(p);els.replaceProgressTitle.textContent=els.replaceProgressTitle.textContent.replace(/字体替换/g,'格式修复').replace(/替换/g,'修复').replace(/字体/g,'格式');}
+  function closeFormatFix(){els.formatFixDialog.hidden=true;formatFixToken=null;}
+  async function previewReview(ids){return action(async function(){if(!reviewResult||resultStale||configChanged)throw Error('请先按当前配置完成角色审查扫描');var enabled=session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{});var preview=await window.DocumentReview.preview(ids,session.reviewTemplate,enabled,reviewOverrides);formatFixToken=preview.token;els.formatFixSummary.textContent=preview.issues.length+' 项问题 / '+preview.entries+' 个格式范围。'+preview.backup;els.formatFixItems.innerHTML=preview.issues.map(function(i){return '<div class="fix-preview-item"><strong>'+escapeHtml(i.where)+' · '+escapeHtml(i.role)+'</strong><small>当前：'+escapeHtml(i.current)+'</small><small>目标：'+escapeHtml(i.expected)+'</small></div>';}).join('');els.confirmFormatCopy.checked=false;els.btnApplyFormatFix.disabled=true;els.formatFixDialog.hidden=false;if(els.formatFixCard.focus)els.formatFixCard.focus();status('修复预览已生成，尚未修改文档。');});}
+  els.btnPreviewSelected.addEventListener('click',function(){return previewReview(Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}));});
+  els.btnCancelFormatFix.addEventListener('click',closeFormatFix);
+  els.confirmFormatCopy.addEventListener('change',function(){els.btnApplyFormatFix.disabled=!els.confirmFormatCopy.checked||state.busy;});
+  els.btnApplyFormatFix.addEventListener('click',function(){return action(async function(){if(!formatFixToken||!els.confirmFormatCopy.checked)return;var token=formatFixToken;closeFormatFix();reportSnapshot=null;showReplaceProgress.writeStarted=0;showReplaceProgress({phase:'prepare',percent:0,completed:0,total:0,elapsedMs:0});try{var info=await window.DocumentReview.apply(token,{onProgress:showFormatProgress});els.btnDismissProgress.hidden=false;status('已修复 '+info.issues+' 项，正在重新扫描复查…','busy');var checked=await refreshScan();status(checked?'格式修复完成，已重新扫描。请查看剩余不符合项、待复核项及未覆盖范围；文档尚未自动保存。':'修复已写入，但复查未完成。请重新扫描或撤销格式修复。',checked?'success':'error');}catch(e){hideProgress();reviewResult=null;formatResult=null;state.result=null;reviewSelection={};renderDetail();renderFormats();throw e;}});});
+  els.btnUndoFormat.addEventListener('click',function(){return action(async function(){reportSnapshot=null;status('正在恢复上次格式修复…','busy');await window.DocumentReview.undo();var checked=await refreshScan();status(checked?'已恢复上次格式修复的可读属性值，并完成重新扫描。':'格式已恢复，但重新扫描未完成，请重试。',checked?'success':'error');});});
+  els.btnExportFormatBackup.addEventListener('click',function(){return action(async function(){var backup=await window.DocumentReview.backup();downloadText(JSON.stringify(backup,null,2),'格式恢复备份-'+Date.now()+'.json');status('已导出格式属性恢复记录；不是完整文档备份，可能包含文档路径，请妥善保管。','success');});});
   async function clear() {await action(async function () {
     var info = await window.FontAudit.clearHighlight();
     status(info.cleared ? '已恢复 ' + info.cleared + ' 个格式片段，原有高亮色已保留。' : '没有待恢复的标记。','success');

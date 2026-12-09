@@ -96,7 +96,7 @@ try {
     $registry = Join-Path $TargetRoot 'publish.xml'
     $folder = $pkg.name + '_' + $pkg.version
     $destination = Join-Path $TargetRoot $folder
-    $payload = @('index.html','main.js','ribbon.xml','js/font-audit-core.js','ui/panel.html','ui/panel.css','ui/panel.js','ui/report.js','ui/audit-model.js')
+    $payload = @('index.html','main.js','ribbon.xml','js/font-audit-core.js','js/review-rules.js','js/document-review.js','ui/panel.html','ui/panel.css','ui/panel.js','ui/report.js','ui/audit-model.js')
     $wpsProcesses = @(Get-WpsProcessState @(Get-Process -Name 'wps*',et,wpp -ErrorAction SilentlyContinue))
     if ($Action -eq 'status') {
         $document = Read-Registry $registry
