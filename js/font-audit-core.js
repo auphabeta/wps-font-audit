@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.5.0-beta.11';
+  var VERSION = '0.5.0-beta.12';
   var CHUNK_SIZE = 4096;
   var MAX_WORD_CHUNK = 32768;
   var MAX_EXCEL_CELLS = 20000;
@@ -1006,8 +1006,36 @@
       highlightMode: state.highlightMode, activeHighlights: state.highlights.length};
   }
 
+  async function getActiveDocumentMeta() {
+    try {
+      var app = getApp();
+      var host = await detectHost(app);
+      var doc = await g(app, host === 'wps' ? 'ActiveDocument' : host === 'et' ? 'ActiveWorkbook' : 'ActivePresentation');
+      if (!doc) return null;
+      var name = String(await g(doc, 'Name') || '未命名文件');
+      var identity = host + ':' + String(await g(doc, 'FullName') || name);
+      return { host: host, name: name, identity: identity };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearSession() {
+    state.scanResult = null;
+    state.runs = [];
+    state.selectedFont = '';
+    state.highlightMode = '';
+    state.highlights = [];
+    state.owner = null;
+    state.identity = '';
+    state.fingerprint = '';
+    auditOwner = null;
+    auditRanges = {};
+  }
+
   global.FontAudit = {VERSION: VERSION, scan: scan, highlightFont: highlightFont,
-    clearHighlight: clearHighlight, replaceFont: replaceFont, undoFontReplacement: undoFontReplacement, locate: locate, getState: getState};
+    clearHighlight: clearHighlight, replaceFont: replaceFont, undoFontReplacement: undoFontReplacement, locate: locate, getState: getState,
+    getActiveDocumentMeta: getActiveDocumentMeta, clearSession: clearSession};
 
   // 格式审计仅只读；结果记录缺失接口，绝不把读取失败当作合格。
   var auditOwner = null;

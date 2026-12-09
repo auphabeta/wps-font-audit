@@ -15,7 +15,8 @@ function panel(storage = new Map(), host = 'wps', reviewApi = null) {
   let scans=0;
   const bodyClasses=new Set();
   const document={getElementById:id=>elements[id],body:{classList:{add(c){bodyClasses.add(c);},toggle(c,force){if(force===undefined){if(bodyClasses.has(c))bodyClasses.delete(c);else bodyClasses.add(c);}else if(force)bodyClasses.add(c);else bodyClasses.delete(c);}}}};
-  const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(){},FontAudit:{VERSION:require("../package.json").version,
+  const winEvents={};
+  const window={location:{hash:'#taskpane',search:''},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},addEventListener(name,fn){winEvents[name]=fn;},FontAudit:{VERSION:require("../package.json").version,
     async scan(){scans++;return {host:host,documentName:'sample',totalCharacters:4,totalLocations:1,warnings:[],fonts:[{name:'Arial',characters:4,occurrences:1,samples:['Test'],locations:[{component:'wps',start:0,end:4,sample:'Test'}]},{name:'宋体',characters:2,occurrences:1,samples:['示例'],locations:[]}]};},
     async highlightFont(name,options){calls.push({name,index:options.colorIndex});return {applied:1};},
     async replaceFont(source,target,options){options.onProgress({phase:'replace',percent:75,completed:1,total:2,elapsedMs:5000});options.onProgress({phase:'complete',percent:100,completed:1,total:1,elapsedMs:6000});calls.push({source,target});return {source,target,replaced:1,result:{host:'wps',documentName:'sample',totalCharacters:6,totalLocations:1,warnings:[],fonts:[{name:target,characters:6,occurrences:1,samples:['Test'],locations:[]}]}};},
@@ -28,7 +29,7 @@ function panel(storage = new Map(), host = 'wps', reviewApi = null) {
   vm.runInNewContext(fs.readFileSync('ui/audit-model.js','utf8'),{window});
   vm.runInNewContext(fs.readFileSync('ui/panel.js','utf8'),{window,document,setTimeout:uiTimeout,clearTimeout:uiClearTimeout,setInterval,clearInterval,console});
   const choose = (element,attribute,value)=>elements[element].events.click({target:{closest(selector){return selector==='['+attribute+']'?{getAttribute:key=>key===attribute?value:null}:null;}}});
-  return {window,elements,storage,calls,choose,bodyClasses,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
+  return {window,winEvents,elements,storage,calls,choose,bodyClasses,api:window.FontAudit,formats:window.DocumentAudit,flushDismiss(){dismissTimers.forEach(t=>{if(t.active){t.active=false;t.fn();}});},get scans(){return scans;}};
 }
 test('color palette initializes, persists preference and sends selected index to native marking',async()=>{
   const f=panel();
@@ -322,4 +323,27 @@ test('three-column format workbench supports size, color and hidden replacement 
 
   await f.elements.btnUndoAttrReplace.events.click();
   assert.deepEqual(replaced[3],{undo:true});
+});
+
+test('switching to a new document resets previous scan results while keeping user preferences',async()=>{
+  const storage=new Map();
+  const f=panel(storage);
+  let activeDoc={host:'wps',name:'文档A.docx',identity:'wps:/docs/A.docx'};
+  let cleared=0;
+  f.api.getActiveDocumentMeta=async()=>activeDoc;
+  f.api.clearSession=()=>{cleared++;};
+  f.choose('themeMenu','data-theme','slate');
+  await f.elements.btnScan.events.click();
+  assert.equal(f.elements.sumFonts.textContent,'2');
+  assert.equal(f.elements.btnReport.disabled,false);
+
+  activeDoc={host:'wps',name:'文档B.docx',identity:'wps:/docs/B.docx'};
+  await f.winEvents.focus();
+  assert.equal(cleared,1);
+  assert.equal(f.elements.sumFonts.textContent,'—');
+  assert.equal(f.elements.documentName.textContent,'文档B.docx');
+  assert.equal(f.elements.btnReport.disabled,true);
+  assert.equal(f.elements.overviewContent.hidden,false);
+  assert.equal(f.bodyClasses.has('theme-slate'),true);
+  assert.match(f.elements.status.textContent,/文档B\.docx/);
 });

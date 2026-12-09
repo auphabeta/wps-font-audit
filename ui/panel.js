@@ -65,7 +65,7 @@
   var model=window.AuditModel,reviewModel=window.WordReviewRules;
   var reviewTemplate=reviewModel.normalize({}),draftTemplate=null,editingRole='body',reviewResult=null,reviewOverrides={},reviewSelection={},formatFixToken=null;
   var templatesKey='font-audit-review-templates-v1';
-  var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, selectedFormatRow=-1, formatLocPos=-1, attrPickerOpen=false, attrTargetValue='', attrConfirmOpen=false, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='';
+  var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, selectedFormatRow=-1, formatLocPos=-1, attrPickerOpen=false, attrTargetValue='', attrConfirmOpen=false, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='', currentDocIdentity='', checkingDoc=false;
   var ruleInput={mode:'distribution'}, rules=model.parseRules(ruleInput);
   var configKey = 'font-audit-settings-v1';
   var config = {font: true}, draft = null, formatResult = null, reportSnapshot = null;
@@ -388,6 +388,9 @@
       var standard={};auditKeys.forEach(function(k){if(k!=='font'&&reviewModel.keys.indexOf(k)<0&&config[k])standard[k]=true;});if(Object.keys(standard).length){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(standard,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
       if(reviewModel.keys.some(function(k){return config[k];})){updateScanProgress('正在进行结构与角色审查',null);reviewResult=await window.DocumentReview.scan(config,session.reviewTemplate,{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result,requireFormatSnapshot:!!formatResult&&formatResult.items.length>0,onProgress:function(message){updateScanProgress(message,null);}});mergeReviewResult();}
       stopCheck();captureReport();
+      if(window.FontAudit&&typeof window.FontAudit.getActiveDocumentMeta==='function'){
+        try{var scannedMeta=await window.FontAudit.getActiveDocumentMeta();if(scannedMeta)currentDocIdentity=scannedMeta.identity;}catch(ignore){}
+      }
       var enabledKeys=auditKeys.filter(function(k){return config[k];});
       if(activeAudit==='overview'&&enabledKeys.length===1){activeAudit=enabledKeys[0];renderNavigation();renderFormats();}
       if(formatResult)els.documentName.textContent=formatResult.documentName;
@@ -833,7 +836,62 @@
   els.btnClear.addEventListener('click',clear);
   els.btnRestore.addEventListener('click',clear);
   els.btnExport.addEventListener('click',exportCsv);
+  function resetForNewDocument(meta) {
+    if (window.FontAudit && typeof window.FontAudit.clearSession === 'function') window.FontAudit.clearSession();
+    hideProgress();
+    els.replaceConfirm.hidden = true;
+    els.formatFixDialog.hidden = true;
+    els.reportOptions.hidden = true;
+    state.result = null; state.selected = ''; state.position = -1;
+    formatResult = null; reviewResult = null; reportSnapshot = null; session = null;
+    reviewOverrides = {}; reviewSelection = {}; formatFixToken = null;
+    resultStale = ''; configChanged = false;
+    activeAudit = 'overview'; resultQuery = ''; resultPage = 0;
+    selectedFormatRow = -1; formatLocPos = -1;
+    attrPickerOpen = false; attrTargetValue = ''; attrConfirmOpen = false;
+    ['sumFonts','sumChars','sumLocations'].forEach(function (id) { els[id].textContent = '—'; });
+    els.listCount.textContent = '0 项';
+    els.fontList.className = 'font-list intro';
+    els.fontList.innerHTML = '<div class="empty"><strong>扫描文档，查看字体分布</strong><p>定位文本片段、按色标记分布，或一键批量替换字体。</p></div>';
+    els.documentName.textContent = meta && meta.name ? meta.name : '打开文档，开始一次格式检查';
+    els.sumHost.textContent = meta && hostLabels[meta.host] ? hostLabels[meta.host] : '未扫描';
+    renderDetail(); renderFormats(); renderScope(); controls();
+    status(meta && meta.name ? '已切换到新文档“' + meta.name + '”，点击「扫描当前文件」开始检查。' : '准备就绪，扫描文档开始检查。');
+  }
+  async function syncActiveDocument() {
+    if (state.busy || checkingDoc || !window.FontAudit || typeof window.FontAudit.getActiveDocumentMeta !== 'function') return;
+    checkingDoc = true;
+    try {
+      var meta = await window.FontAudit.getActiveDocumentMeta();
+      var nextId = meta ? meta.identity : '';
+      var hasResults = !!(state.result || formatResult || reviewResult || session);
+      if (!currentDocIdentity && !hasResults) {
+        currentDocIdentity = nextId;
+        if (meta) {
+          els.documentName.textContent = meta.name;
+          els.sumHost.textContent = hostLabels[meta.host] || '未扫描';
+        }
+        return;
+      }
+      if (nextId !== currentDocIdentity) {
+        currentDocIdentity = nextId;
+        resetForNewDocument(meta);
+      }
+    } catch (e) {
+    } finally {
+      checkingDoc = false;
+    }
+  }
+  window.addEventListener('focus', syncActiveDocument);
+  var docWatchTimer = null;
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) syncActiveDocument(); });
+    if (window.FontAudit && typeof window.FontAudit.getActiveDocumentMeta === 'function') {
+      docWatchTimer = setInterval(function () { if (!document.hidden) syncActiveDocument(); }, 1500);
+    }
+  }
   // 关闭时尽力恢复；若宿主提前销毁页面，下次打开可用持久记录恢复。
-  window.addEventListener('beforeunload',function () {if (!state.keepMarks && window.FontAudit) window.FontAudit.clearHighlight().catch(function () {});});
+  window.addEventListener('beforeunload',function () {if (docWatchTimer !== null) clearInterval(docWatchTimer); if (!state.keepMarks && window.FontAudit) window.FontAudit.clearHighlight().catch(function () {});});
   controls();
+  syncActiveDocument();
 })();
