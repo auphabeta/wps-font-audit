@@ -54,7 +54,7 @@
 
 Windows 使用独立 ZIP 和系统 PowerShell 5.1 脚本，提供 install.cmd、uninstall.cmd、diagnose.cmd。开发者 CLI 自动选择平台路径；Windows 命令入口复用同一 PowerShell 安装器。运行代码处理盘符与 UNC 路径，并支持中文、空格和原生路径中的井号。
 
-已在 macOS 临时 PowerShell 7.4.6 环境执行 Windows 脚本的跨平台逻辑测试：首次/重复安装、卸载、中文路径、缺失文件、异常 XML/DTD、只读状态查询。该结果不代表 Windows PowerShell 5.1、Windows 文件锁或 WPS 宿主已验收；已提供 Windows CI 任务，但尚未同步或远程执行。详见 distribution-windows.md。
+已在 macOS 临时 PowerShell 7.4.6 环境执行 Windows 脚本的跨平台逻辑测试：首次/重复安装、卸载、中文路径、缺失文件、异常 XML/DTD、只读状态查询。其后原生 Windows PowerShell 5.1 CI 已执行并通过：80 项通过、5 项 Mac 专属测试跳过、0 失败，包含 Windows 注册替换失败后的运行目录回滚。该结果仍不代表 WPS 宿主功能已验收。详见 distribution-windows.md。
 
 
 ## 分类显示与双平台打包（beta.5）
@@ -64,3 +64,5 @@ Windows 使用独立 ZIP 和系统 PowerShell 5.1 脚本，提供 install.cmd、
 左侧状态筛选不再提供未启用选项；顶部未启用数量入口打开设置。已有保存选择不会被升级强制重置。
 
 后续统一使用 `npm run package:all` 在 macOS 构建同版本双平台离线包。该命令同时更新 Mac 和 Windows 产物，任一失败会返回错误；Windows 构建机可单独使用 `package:win`。
+
+原生 Windows CI 记录：https://github.com/auphabeta/wps-font-audit/actions/runs/48232462135。本次验证同时修复了对可选 Get-FileHash 模块的依赖，改用 .NET SHA-256，以及跨平台路径分隔符处理。

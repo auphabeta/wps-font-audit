@@ -35,7 +35,7 @@ If installation fails, the entry script records output and the exit code in `ins
 
 ## Beta status and limits
 
-The preview targets **WPS Writer on macOS and Windows**. Validation on macOS with a temporary PowerShell 7 runtime passed 84 tests; one Windows-only rollback test awaits native execution. A user reported successful Windows installation. This does not establish full Windows WPS feature compatibility. Native font replacement, expanded audits and compatibility across WPS versions need more validation. Intel Macs have not been validated.
+The preview targets **WPS Writer on macOS and Windows**. macOS validation passed 84 tests, with one Windows-only test skipped. Native Windows PowerShell 5.1 CI passed 80 tests, including installer rollback, with five Mac-only tests skipped; neither run had failures. A user reported successful Windows installation. This does not establish full Windows WPS feature compatibility. Native font replacement, expanded audits and compatibility across WPS versions need more validation. Intel Macs have not been validated.
 
 Font scanning/replacement covers the document body. New audits separately read headers/footers, comments and metadata; floating text boxes, footnotes and endnotes remain outside body-format scanning. Spreadsheet/presentation scan interfaces remain experimental and do not support font replacement. This is not a missing-font, font-license, or embedded-font extraction tool.
 

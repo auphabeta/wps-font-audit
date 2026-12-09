@@ -77,7 +77,7 @@
 | 项目 | 当前状态 |
 | --- | --- |
 | macOS + WPS 文字 | 主要支持路径；扫描、定位和原色恢复已有 Mac 实机检查记录 |
-| 自动化验证 | macOS 与临时 PowerShell 7 环境：84 项通过；1 项 Windows 文件属性回滚测试待 Windows 环境执行 |
+| 自动化验证 | macOS：84 项通过、1 项 Windows 专属测试跳过；原生 Windows PowerShell 5.1 CI：80 项通过、5 项 Mac 专属测试跳过，均无失败 |
 | Intel Mac / 其他 WPS 发行版 | 尚未完成兼容性验证 |
 | Windows | 提供独立离线包，用户已反馈安装成功；完整宿主功能与版本兼容仍待验收 |
 | WPS 表格 / 演示 | 保留扫描和定位接口，未实机验收；没有字体替换功能 |
@@ -111,6 +111,8 @@
 - 参与适配、测试或文档改进，先阅读 [贡献说明](CONTRIBUTING.md)。
 
 接下来重点是补齐不同 Mac / Windows WPS 版本的宿主验收、长文档实测和报告打印分页检查。[功能与限制](docs/format-audit.md) · [实机验收清单](docs/acceptance-checklist.md)。
+
+[原生 Windows CI 验证记录](https://github.com/auphabeta/wps-font-audit/actions/runs/48232462135)（包含安装失败回滚；不代表 WPS 宿主界面验收）。
 
 ## 开发
 
