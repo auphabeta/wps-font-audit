@@ -42,7 +42,12 @@ function Own-Nodes($Document, [string]$Name) {
     })
 }
 function Registry-Hash([string]$Path) {
-    if (Test-Path -LiteralPath $Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
+    if (Test-Path -LiteralPath $Path) {
+        $stream = [System.IO.File]::OpenRead($Path)
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+        finally { $sha.Dispose(); $stream.Dispose() }
+    }
     return ''
 }
 function Assert-PlainDirectory([string]$Path) {

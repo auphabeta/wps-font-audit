@@ -9,7 +9,7 @@ const pkg = require('../package.json');
 const PAYLOAD = ['index.html', 'main.js', 'ribbon.xml', 'js/font-audit-core.js', 'ui/panel.html', 'ui/panel.css', 'ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
 
 function addonsPath(platform = process.platform, home = os.homedir(), env = process.env) {
-  if (platform === 'darwin') return path.join(home, 'Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons');
+  if (platform === 'darwin') return path.posix.join(home, 'Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons');
   if (platform === 'win32') return path.win32.join(env.APPDATA || path.win32.join(home, 'AppData', 'Roaming'), 'kingsoft', 'wps', 'jsaddons');
   throw new Error('此安装脚本当前仅支持 macOS 和 Windows。');
 }
