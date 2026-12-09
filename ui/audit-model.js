@@ -37,7 +37,7 @@
     result.margins={};['TopMargin','BottomMargin','LeftMargin','RightMargin'].forEach(function(k){var v=input[k];if(v!==''&&v!=null){v=Number(v);if(!Number.isFinite(v)||v<0||v>20)throw Error('页边距请填写 0–20 之间的厘米值。');result.margins[k]=v;}});
     return result;
   }
-  function configured(rules,key){return rules&&rules.mode==='rules'&&({font:rules.fonts.length>0,size:rules.sizes.length>0,alignment:rules.alignment!=null,lineSpacing:rules.lineRule!=null,margins:Object.keys(rules.margins).length>0}[key]||false);}
+  function configured(rules,key){return rules&&rules.mode==='rules'&&({font:rules.fonts.length>0,size:rules.sizes.length>0,alignment:rules.alignment!=null,lineSpacing:rules.lineRule!=null,margins:Object.keys(rules.margins).length>0,hidden:true}[key]||false);}
   function judge(key,row,rules){
     if(row.review)return row.review.status;
     if(!configured(rules,key))return '仅统计';
@@ -49,6 +49,7 @@
     if(key==='alignment')match=numeric('Alignment',rules.alignment,0);
     if(key==='lineSpacing'){match=numeric('LineSpacingRule',rules.lineRule,0);if(match&&rules.lineValue!=null)match=numeric('LineSpacing',rules.lineValue,0.1);}
     if(key==='margins'){var tests=Object.keys(rules.margins).map(function(k){return numeric(k,rules.margins[k]*72/2.54,0.3);});match=tests.indexOf(false)>=0?false:tests.indexOf(null)>=0?null:true;}
+    if(key==='hidden'){if(v.Hidden===true||v.Hidden===-1||v.Hidden===1||v.Hidden==='-1'||v.Hidden==='1'||v.Hidden==='true')match=false;else if(v.Hidden===false||v.Hidden===0||v.Hidden==='0'||v.Hidden==='false')match=true;else match=null;}
     return match==null?'待复核':match?'符合':'不符合';
   }
   function ruleSummary(r){if(!r||r.mode!=='rules')return '查看格式分布（未配置规范）';var parts=[];if(r.fonts.length)parts.push('允许字体：'+r.fonts.join('、'));if(r.sizes.length)parts.push('允许字号：'+r.sizes.join('、')+' 磅');if(r.alignment!=null)parts.push('对齐：'+['左对齐','居中','右对齐','两端对齐','分散对齐'][r.alignment]);if(r.lineRule!=null)parts.push('行距：'+['单倍','1.5 倍','双倍','最小值','固定值','多倍'][r.lineRule]+(r.lineValue==null?'':' '+r.lineValue+' 磅'));if(Object.keys(r.margins).length)parts.push('页边距（厘米）：'+Object.keys(r.margins).map(function(k){return {TopMargin:'上',BottomMargin:'下',LeftMargin:'左',RightMargin:'右'}[k]+r.margins[k];}).join('、'));return parts.length?parts.join('；'):'规范模式：尚未填写目标值，仅统计';}

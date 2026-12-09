@@ -72,3 +72,19 @@ test('hidden text audit skips visible text and reports only actually hidden or u
  const clean=await visibleOnly.api.scan({hidden:true});
  assert.equal(clean.items.find(x=>x.key==='hidden').rows.length,0);
 });
+
+test('section-based paper and margin locations select a non-empty range and scroll view into place',async()=>{
+ const f=fixture();
+ const calls=[];
+ f.doc.ActiveWindow={ScrollIntoView(r,start){calls.push(['scroll',r.Start,r.End,start]);}};
+ f.doc.Activate=()=>{calls.push(['activate']);};
+ f.app.ScreenRefresh=()=>{calls.push(['refresh']);};
+ const result=await f.api.scan({paper:true,margins:true});
+ for(const key of ['paper','margins']){
+  const loc=result.items.find(x=>x.key===key).rows[0].locations[0];
+  assert.equal(loc.start,0);
+  assert.equal(loc.end,1);
+  await f.api.locate(loc);
+ }
+ assert.deepEqual(calls,[['scroll',0,1,true],['activate'],['refresh'],['scroll',0,1,true],['activate'],['refresh']]);
+});

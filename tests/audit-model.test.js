@@ -23,6 +23,10 @@ test('manual rules support allowed alternatives, tolerances and unknown properti
  assert.equal(model.judge('alignment',{values:{Alignment:null}},r),'待复核');
  assert.equal(model.judge('size',{partial:true,values:{Size:12}},r),'待复核');
  assert.equal(model.judge('indent',{values:{}},r),'仅统计');
+ assert.equal(model.judge('hidden',{values:{Hidden:-1}},r),'不符合');
+ assert.equal(model.judge('hidden',{values:{Hidden:true}},r),'不符合');
+ assert.equal(model.judge('hidden',{partial:true,values:{Hidden:null}},r),'待复核');
+ assert.equal(model.judge('hidden',{values:{Hidden:-1}},model.parseRules({mode:'distribution'})),'仅统计');
  assert.equal(model.judge('size',{values:{Size:14}},model.parseRules({mode:'distribution',sizes:'12'})),'仅统计');
 });
 test('invalid rules are rejected rather than silently converted into requirements',()=>{

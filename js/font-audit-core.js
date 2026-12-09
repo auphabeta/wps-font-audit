@@ -1080,7 +1080,7 @@
       var sections=await g(doc,'Sections'), count=await g(sections,'Count');
       if(count==null)sectionKeys.forEach(function(k){unavailable[k]=true;});
       else for(var i=1;i<=Number(count);i++){
-        var section=await call(sections,'Item',[i]), range=await g(section,'Range'), loc={start:auditPosition(await g(range,'Start')),end:auditPosition(await g(range,'Start'))}, setup=await g(section,'PageSetup');
+        var section=await call(sections,'Item',[i]), range=await g(section,'Range'), secStart=auditPosition(await g(range,'Start')), secEnd=auditPosition(await g(range,'End')), loc={start:secStart,end:Number.isFinite(secStart)&&Number.isFinite(secEnd)&&secEnd>secStart?Math.min(secEnd,secStart+1):secStart}, setup=await g(section,'PageSetup');
         for(var j=0;j<sectionKeys.length;j++){var key=sectionKeys[j];if(auditFields[key])await add(key,setup,loc,'第 '+i+' 节',auditFields[key][1]);}
         if(rows.header||rows.pageNumber)for(var kind of ['Headers','Footers']){
           var collection=await g(section,kind);
@@ -1118,8 +1118,14 @@
   async function locateFormat(location){
     if(!auditOwner||!Number.isFinite(location.start)||!Number.isFinite(location.end))throw Error('此信息没有可定位的正文范围。');
     var app=getApp(),current=await documentInfo(app,'wps');if(current.identity!==auditOwner.identity||current.fingerprint!==auditOwner.fingerprint)throw Error('文档已切换或正文已变化，请重新扫描。');
-    var range=await call(current.doc,'Range',[location.start,location.end]);if(!range||typeof range.Select!=='function')throw Error('宿主未提供定位接口。');await range.Select();
-    var selected=await g(await g(app,'Selection'),'Range');if(!selected||Number(await g(selected,'Start'))!==location.start||Number(await g(selected,'End'))!==location.end)throw Error('未确认选区变化，请重新定位。');
+    var range=await call(current.doc,'Range',[location.start,location.end]);if(!range||typeof range.Select!=='function')throw Error('宿主未提供定位接口。');await asPromise(range.Select());
+    var selected=await g(await g(app,'Selection'),'Range');
+    if(!selected)selected=await g(await g(await g(current.doc,'ActiveWindow'),'Selection'),'Range');
+    if(!selected||Number(await g(selected,'Start'))!==location.start||Number(await g(selected,'End'))!==location.end)throw Error('未确认选区变化，请重新定位。');
+    var win=await g(current.doc,'ActiveWindow')||await g(app,'ActiveWindow');
+    await call(win,'ScrollIntoView',[range,true]);
+    await call(current.doc,'Activate',[]);
+    await call(app,'ScreenRefresh',[]);
   }
   global.DocumentAudit={scan:scanFormats,locate:locateFormat};
   if (typeof global.createDocumentReview === 'function') global.DocumentReview=global.createDocumentReview({

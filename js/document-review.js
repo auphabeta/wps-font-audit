@@ -155,7 +155,7 @@
       if(failed)throw Error('部分格式未恢复，备份已保留，可再次撤销');persist(null,record.identity);snapshot=null;owner=null;previewCache=null;host.invalidate();await progress(opts,'complete',1,1);return {restored:record.items.length};
     }
     async function backup(){var c=await context(),record=readJournal().find(function(r){return r.identity===c.info.identity;});if(!record)throw Error('当前文件没有格式修复备份');return clone(record);}
-    async function locate(loc){var c=await checkOwner(owner);if(!Number.isFinite(loc.start)||!Number.isFinite(loc.end))throw Error('没有可定位的正文位置');var r=await nativeRange(c.doc,loc.start,loc.end);if(typeof r.Select!=='function')throw Error('宿主未提供定位接口');await r.Select();var selected=await g(await g(c.app,'Selection'),'Range');if(Number(await g(selected,'Start'))!==loc.start||Number(await g(selected,'End'))!==loc.end)throw Error('未确认选区变化，请重新定位');}
+    async function locate(loc){var c=await checkOwner(owner);if(!Number.isFinite(loc.start)||!Number.isFinite(loc.end))throw Error('没有可定位的正文位置');var r=await nativeRange(c.doc,loc.start,loc.end);if(typeof r.Select!=='function')throw Error('宿主未提供定位接口');await r.Select();var selected=await g(await g(c.app,'Selection'),'Range');if(!selected)selected=await g(await g(await g(c.doc,'ActiveWindow'),'Selection'),'Range');if(!selected||Number(await g(selected,'Start'))!==loc.start||Number(await g(selected,'End'))!==loc.end)throw Error('未确认选区变化，请重新定位');var win=await g(c.doc,'ActiveWindow')||await g(c.app,'ActiveWindow');await call(win,'ScrollIntoView',[r,true]);await call(c.doc,'Activate',[]);await call(c.app,'ScreenRefresh',[]);}
     return {locate:locate,scan:scan,evaluate:evaluate,preview:preview,apply:apply,undo:undo,backup:backup};
   };
 })(typeof window!=='undefined'?window:globalThis);
