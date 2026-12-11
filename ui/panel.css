@@ -750,3 +750,16 @@ body.taskpane { padding: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 表格规范差异使用明显边框，并直接显示当前值与目标。 */
+.format-item.table-failure{border-color:var(--error-ink);box-shadow:inset 3px 0 var(--error-ink)}
+.table-current-target{display:block;grid-column:1 / -1;font-size:12px;color:var(--error-ink);white-space:normal}
+
+.audit-setting-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.audit-setting-row .audit-option{flex:1 1 140px;margin:0}.audit-inline-target{display:flex;align-items:center;gap:6px;flex:1 1 150px;margin:0}.audit-inline-target select{flex:1;min-width:0;width:auto}
+.result-selection{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.result-selection label{display:flex;gap:6px;align-items:center}.result-selection small{flex-basis:100%;color:var(--muted)}
+
+.legacy-review-actions{display:none!important}.settings-group{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:10px}.settings-group>summary{font-weight:600;cursor:pointer;padding:4px}.settings-group .audit-group{border:0;margin:4px 0;padding:4px}
+.inline-help{font-size:12px;color:var(--muted);margin:6px 0}.inline-help>summary{cursor:pointer}.inline-help p{margin:8px 0;max-width:48em}.compact-audit-count{font-size:12px;color:var(--muted);margin:8px 0}.detail-highlight{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}.detail-highlight label{display:flex;align-items:center;gap:5px}.detail-highlight select{width:auto;max-width:100px}.status-disclosure{margin:8px 0;font-size:12px;color:var(--muted)}.status-disclosure>summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.status-disclosure .status{margin-top:6px}.result-selection button{padding:5px 8px;font-size:12px}
+
+.settings-group #tableAuditOptions>legend{display:none}

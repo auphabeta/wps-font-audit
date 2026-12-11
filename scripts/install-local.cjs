@@ -6,7 +6,7 @@ const os = require('node:os');
 const {parseStringPromise, Builder} = require('xml2js');
 const ROOT = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
-const PAYLOAD = ['index.html', 'main.js', 'ribbon.xml', 'js/font-audit-core.js','js/review-rules.js','js/document-review.js', 'ui/panel.html', 'ui/panel.css', 'ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
+const PAYLOAD = ['index.html', 'main.js', 'ribbon.xml', 'js/font-audit-core.js','js/review-rules.js','js/document-review.js','js/submission-audit.js', 'ui/panel.html', 'ui/panel.css', 'ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
 
 function addonsPath(platform = process.platform, home = os.homedir(), env = process.env) {
   if (platform === 'darwin') return path.posix.join(home, 'Library/Containers/com.kingsoft.wpsoffice.mac/Data/.kingsoft/wps/jsaddons');

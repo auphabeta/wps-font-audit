@@ -61,3 +61,13 @@ test('overwrite verification accepts signed-byte bridge representations and inde
  fs.readAsBinaryString=()=>stored.replace('html','xxxx');fs.ReadFile=()=>html;await report.save(html,'报告.html',env);
  fs.ReadFile=()=>'<html>旧报告</html>';await assert.rejects(report.save(html,'报告.html',env),/首个差异位置/);
 });
+
+test('table audit summary reports counts without table positions or cell contents',()=>{
+ const d=data();d.checks=[{key:'tableAlignment',name:'表格整体对齐',enabled:true}];d.fonts=null;d.formats={items:[{key:'tableAlignment',status:'complete',rows:[{count:1,locations:[{label:'表 9 私密定位',start:2,end:20}],review:{status:'不符合',current:'私密当前',expected:'私密目标'}}]}]};d.reviewSummary={summary:{paragraphs:0,suspects:0,ignored:0},coverage:{tableCells:0,missing:[]},template:{tableRules:{tableAlignment:1}}};
+ const html=build(d);assert.match(html,/包含图片\/表格独立目标核对/);assert.match(html,/表格整体对齐/);assert.doesNotMatch(html,/私密定位|私密当前|私密目标/);
+});
+
+test('submission summary separates automatic/manual failures and does not leak identity or image notes',()=>{
+ const d=data();d.checks.push({key:'identity',name:'身份信息',enabled:true},{key:'imageContentReview',name:'图片内容复核',enabled:true});d.formats.items.push({key:'identity',status:'complete',rows:[{value:'秘密供应商词',count:1,locations:[{label:'秘密位置',start:0,end:5}],review:{status:'不符合',certainty:'确定文本匹配',current:'秘密供应商词'}}]},{key:'imageContentReview',status:'complete',rows:[{value:'内部图片说明',count:1,locations:[],review:{status:'不符合',certainty:'人工确认',current:'内部图片说明'}}]});
+ const html=build(d);assert.match(html,/项目规则与人工复核摘要/);assert.match(html,/人工确认不符合/);assert.doesNotMatch(html,/秘密供应商词|秘密位置|内部图片说明/);
+});

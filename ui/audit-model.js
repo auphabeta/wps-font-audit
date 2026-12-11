@@ -1,7 +1,7 @@
 /* UI 与报告共享的状态、显示与规范判断。所有判断均针对显式设置的规范。 */
 (function(root){
   'use strict';
-  var names={font:'字体',size:'字号',color:'文字颜色',emphasis:'粗体 / 斜体 / 下划线',spacing:'字符间距',alignment:'对齐方式',lineSpacing:'行距',paragraphSpacing:'段前 / 段后',indent:'缩进',empty:'空段落',paper:'纸张尺寸与方向',margins:'页边距',sections:'分节设置',header:'页眉 / 页脚',pageNumber:'页码字段与编号',author:'作者 / 最后保存者',metadata:'文档元信息',comments:'批注',revisions:'修订',hidden:'隐藏文字',links:'超链接',paragraphRoles:'段落角色与规范',fakeIndent:'伪缩进',mixedFormatting:'段内混排',tableFormatting:'表格格式规范',scriptFonts:'中西文字体'};
+  var names={pageLimit:'页数上限',tocCover:'封面与目录复核',identity:'身份信息检查',imageContentReview:'图片内容复核',tableAppearance:'表格边框与底纹',highlight:'文字高亮',imageAlignment:'图片整体对齐',tableAlignment:'表格整体对齐',cellVerticalAlignment:'单元格垂直对齐',tableTextAlignment:'表内段落水平对齐',font:'字体',size:'字号',color:'文字颜色',emphasis:'粗体 / 斜体 / 下划线',spacing:'字符间距',alignment:'对齐方式',lineSpacing:'行距',paragraphSpacing:'段前 / 段后',indent:'缩进',empty:'空段落',paper:'纸张尺寸与方向',margins:'页边距',sections:'分节设置',header:'页眉 / 页脚',pageNumber:'页码字段与编号',author:'作者 / 最后保存者',metadata:'文档元信息',comments:'批注',revisions:'修订',hidden:'隐藏文字',links:'超链接',paragraphRoles:'段落角色与规范',fakeIndent:'伪缩进',mixedFormatting:'段内混排',tableFormatting:'表格格式规范',scriptFonts:'中西文字体'};
   var common=['font','size','alignment','lineSpacing','paragraphSpacing','indent','paper','margins','paragraphRoles','fakeIndent','mixedFormatting'];
   function preset(name){var result={};Object.keys(names).forEach(function(k){result[k]=name==='all'||(name==='common'?common.indexOf(k)>=0:k==='font');});return result;}
   function status(check,fonts,formats){
@@ -35,9 +35,11 @@
     if(result.lineValue!=null&&(!Number.isFinite(result.lineValue)||result.lineValue<=0||result.lineValue>1000))throw Error('行距请填写 0–1000 之间的磅值。');
     if(result.lineValue!=null&&[3,4,5].indexOf(result.lineRule)<0)throw Error('填写行距磅值时，请选择最小值、固定值或多倍行距。');
     result.margins={};['TopMargin','BottomMargin','LeftMargin','RightMargin'].forEach(function(k){var v=input[k];if(v!==''&&v!=null){v=Number(v);if(!Number.isFinite(v)||v<0||v>20)throw Error('页边距请填写 0–20 之间的厘米值。');result.margins[k]=v;}});
+    if(input.paper!=null&&input.paper!==''&&input.paper!=='A4')throw Error('纸张目标请选择 A4 或不限制');result.paper=input.paper==='A4'?'A4':'';
+    ['blackOnly','forbidEmphasis','forbidHighlight','forbidEmpty','forbidHeader','forbidPageNumber'].forEach(function(k){result[k]=input[k]===true||input[k]==='1';});
     return result;
   }
-  function configured(rules,key){return rules&&rules.mode==='rules'&&({font:rules.fonts.length>0,size:rules.sizes.length>0,alignment:rules.alignment!=null,lineSpacing:rules.lineRule!=null,margins:Object.keys(rules.margins).length>0,hidden:true}[key]||false);}
+  function configured(rules,key){return rules&&rules.mode==='rules'&&({font:rules.fonts.length>0,size:rules.sizes.length>0,alignment:rules.alignment!=null,lineSpacing:rules.lineRule!=null,margins:Object.keys(rules.margins).length>0,hidden:true,color:rules.blackOnly,emphasis:rules.forbidEmphasis,highlight:rules.forbidHighlight,empty:rules.forbidEmpty,header:rules.forbidHeader,pageNumber:rules.forbidPageNumber,paper:rules.paper==='A4'}[key]||false);}
   function judge(key,row,rules){
     if(row.review)return row.review.status;
     if(!configured(rules,key))return '仅统计';
@@ -45,6 +47,14 @@
     var v=row.values||{},match=true;
     function numeric(prop,target,tolerance){if(v[prop]==null||!Number.isFinite(Number(v[prop]))||Math.abs(Number(v[prop]))===9999999)return null;return Math.abs(Number(v[prop])-target)<=tolerance;}
     if(key==='font')return rules.fonts.indexOf(row.name)>=0?'符合':'不符合';
+    if(key==='paper'){var width=Number(v.PageWidth),height=Number(v.PageHeight);if(v.PageWidth==null||v.PageHeight==null||!Number.isFinite(width)||!Number.isFinite(height))match=null;else match=Math.abs(Math.min(width,height)-210*72/25.4)<0.6&&Math.abs(Math.max(width,height)-297*72/25.4)<0.6;}
+    if(key==='color')match=v.Color==null||!Number.isFinite(Number(v.Color))?null:Number(v.Color)===0?true:Number(v.Color)===-16777216?null:false;
+    if(key==='emphasis'){var vals=['Bold','Italic','Underline'].map(function(k){return v[k];});match=vals.some(function(x){return x!=null&&Number.isFinite(Number(x))&&Number(x)!==0&&Math.abs(Number(x))!==9999999;})?false:vals.some(function(x){return x==null||!Number.isFinite(Number(x))||Math.abs(Number(x))===9999999;})?null:true;}
+    if(key==='highlight')match=v.HighlightColorIndex==null?null:Number(v.HighlightColorIndex)===0;
+    if(key==='empty')match=false;
+    if(key==='header')match=v.hasContent==null?null:!v.hasContent;
+    if(key==='pageNumber')match=v.PAGE==null?null:Number(v.PAGE)===0;
+
     if(key==='size'){if(v.Size==null)return '待复核';match=rules.sizes.some(function(n){return Math.abs(Number(v.Size)-n)<0.01;});}
     if(key==='alignment')match=numeric('Alignment',rules.alignment,0);
     if(key==='lineSpacing'){match=numeric('LineSpacingRule',rules.lineRule,0);if(match&&rules.lineValue!=null)match=numeric('LineSpacing',rules.lineValue,0.1);}

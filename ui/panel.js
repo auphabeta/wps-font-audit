@@ -3,7 +3,7 @@
   var isTaskPane = window.location.hash === '#taskpane' || /(?:[?&])mode=taskpane(?:&|$)/.test(window.location.search);
   if (isTaskPane) document.body.classList.add('taskpane');
   var state = {result: null, selected: '', position: -1, busy: false, keepMarks: false};
-  var ids = ['btnTheme','themeMenu','settingsTabs','tabChecks','tabGlobal','tabRoles','btnUndoAttrReplace','reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
+  var ids = ['btnProjectTemplate','submissionMaxPages','submissionToc','submissionCover','submissionTerms','rulePaper','ruleBlack','ruleEmphasis','ruleHighlight','ruleEmpty','ruleHeader','rulePageNumber','checkImageAlignment','imageAuditOptions','statusDetails','statusSummary','tableAuditOptions','checkTableAlignment','checkCellVertical','checkTableText','btnPreviewAllIssues','allowReviewMarks','reviewMarkColor','btnMarkReview','btnClearReviewMarks','tableProblemSummary','imageAlignmentTarget','imageReferenceTarget','tableAlignmentTarget','cellVerticalTarget','tableTextTarget','btnTheme','themeMenu','settingsTabs','tabChecks','tabGlobal','tabRoles','btnUndoAttrReplace','reportMessage','templateSelect','templateName','btnLoadTemplate','btnSaveTemplate','btnExportTemplate','btnImportTemplate','templateFile','templateFirstRow','roleSelect','roleCnFonts','roleEnFonts','roleSizes','roleAlignment','roleLine','roleLineValue','roleIndentChars','roleFirstLine','roleBefore','roleAfter','templateStyleRoles','reviewActions','reviewSelectionCount','btnPreviewSelected','btnUndoFormat','btnExportFormatBackup','formatFixDialog','formatFixCard','formatFixSummary','formatFixItems','confirmFormatCopy','btnCancelFormatFix','btnApplyFormatFix','fontWorkspace','fontSummary','overviewContent','overviewCards','categoryNav','categorySearch','categoryState','countDone','countAttention','countOff','btnBackCategories','scanProgress','scanProgressTitle','scanProgressBar','scanProgressDetail','btnCancelScan','btnSettingsScan','ruleMode','ruleFonts','ruleSizes','ruleAlignment','ruleLine','ruleLineValue','ruleTop','ruleBottom','ruleLeft','ruleRight','reportOptions','reportOptionsCard','btnReportCancel','btnReportDownload','btnReport','formatResults','btnSettings','auditScope','configNotice','settingsPanel','settingsCard','auditOptions','btnSettingsClose','btnSettingsDefault','btnSettingsCancel','btnSettingsSave','settingsMessage','replaceProgressCard','btnDismissProgress','replaceProgress','replaceProgressTitle','replacePercent','replaceProgressBar','replaceProgressDetail','targetFont','targetFontTrigger','targetFontMenu','btnReplace','replaceConfirm','replaceSummary','btnReplaceConfirm','btnReplaceCancel','btnUndoReplace','colorName','colorOptions','btnScan','btnView','btnHighlight','btnClear','btnExport','btnRestore','btnPrev','btnNext','txtFilter','sortOrder','fontList','status','sumHost','sumFonts','sumChars','sumLocations','documentName','listCount','fontShare','detailEmpty','detailContent','selectedName','selectedMeta','fontPreview','locations','locationCounter','locationNote'];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
   var themes = [['paper','纸墨绿'],['slate','青瓷蓝'],['warm','暖宣纸'],['dark','深砚夜']];
@@ -64,24 +64,28 @@
   document.getElementById('pluginVersion').textContent = window.FontAudit && window.FontAudit.VERSION ? 'v' + window.FontAudit.VERSION : '版本未知';
   var model=window.AuditModel,reviewModel=window.WordReviewRules;
   var reviewTemplate=reviewModel.normalize({}),draftTemplate=null,editingRole='body',reviewResult=null,reviewOverrides={},reviewSelection={},formatFixToken=null;
+  var activeReviewMarkId='';
   var templatesKey='font-audit-review-templates-v1';
-  var activeAudit='overview', resultQuery='', resultOrder='count', resultPage=0, selectedFormatRow=-1, formatLocPos=-1, attrPickerOpen=false, attrTargetValue='', attrConfirmOpen=false, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='', currentDocIdentity='', checkingDoc=false;
+  var submissionKeys=['pageLimit','tocCover','identity','imageContentReview','tableAppearance'];
+  var submissionResult=null;
+  var activeAudit='overview', resultQuery='', resultOrder='count', resultStatusFilter='attention', resultPage=0, selectedFormatRow=-1, formatLocPos=-1, attrPickerOpen=false, attrTargetValue='', attrConfirmOpen=false, cancelScan=false, scanStarted=0, session=null, configChanged=false, resultStale='', currentDocIdentity='', checkingDoc=false;
   var ruleInput={mode:'distribution'}, rules=model.parseRules(ruleInput);
   var configKey = 'font-audit-settings-v1';
   var config = {font: true}, draft = null, formatResult = null, reportSnapshot = null;
-  var auditKeys = ['paragraphRoles','fakeIndent','mixedFormatting','tableFormatting','scriptFonts','font','size','color','emphasis','spacing','alignment','lineSpacing','paragraphSpacing','indent','empty','paper','margins','sections','header','pageNumber','author','metadata','comments','revisions','hidden','links'];
+  var auditKeys = ['highlight','pageLimit','tocCover','identity','imageContentReview','tableAppearance','imageAlignment','tableAlignment','cellVerticalAlignment','tableTextAlignment','paragraphRoles','fakeIndent','mixedFormatting','tableFormatting','scriptFonts','font','size','color','emphasis','spacing','alignment','lineSpacing','paragraphSpacing','indent','empty','paper','margins','sections','header','pageNumber','author','metadata','comments','revisions','hidden','links'];
   function enabledCount() {return auditKeys.filter(function(k){return config[k];}).length;}
   try {
     var stored = JSON.parse(window.localStorage.getItem(configKey));
     if (stored && stored.version === 1) {auditKeys.forEach(function(k){if(typeof stored[k] === 'boolean') config[k]=stored[k];});if(stored.rules){try{rules=model.parseRules(stored.rules);ruleInput=stored.rules;}catch(ignore){}}if(stored.reviewTemplate){try{reviewTemplate=reviewModel.normalize(stored.reviewTemplate);}catch(ignore){}}}
   } catch (e) {}
   var auditGroups = [
-    ['字体与字符', [['font','字体',true],['size','字号'],['color','文字颜色'],['emphasis','粗体 / 斜体 / 下划线'],['spacing','字符间距']]],
+    ['字体与字符', [['font','字体',true],['size','字号'],['color','文字颜色'],['emphasis','粗体 / 斜体 / 下划线'],['spacing','字符间距'],['highlight','文字高亮']]],
     ['段落', [['alignment','对齐方式'],['lineSpacing','行距'],['paragraphSpacing','段前 / 段后'],['indent','首行 / 悬挂 / 左右缩进'],['empty','空段落']]],
     ['页面与分节', [['paper','纸张尺寸与方向'],['margins','页边距'],['sections','分节设置']]],
     ['页眉页脚与页码', [['header','页眉 / 页脚'],['pageNumber','页码字段与编号']]],
     ['文档信息', [['author','作者 / 最后保存者'],['metadata','标题 / 主题等元信息']]],
     ['结构与角色', [['paragraphRoles','段落角色与规范'],['fakeIndent','伪缩进'],['mixedFormatting','段内混排'],['tableFormatting','表格格式规范'],['scriptFonts','中西文字体']]],
+    ['项目内容与图像复核', [['pageLimit','页数上限'],['tocCover','封面与目录复核'],['identity','身份信息检查'],['imageContentReview','图片内容复核'],['tableAppearance','表格边框与底纹']]],
     ['清理检查', [['comments','批注'],['revisions','修订'],['hidden','隐藏文字'],['links','超链接']]]
   ];
   function renderScope() {
@@ -117,18 +121,22 @@
     els.btnBackCategories.hidden=false;
     els.btnBackCategories.textContent='← 返回审计分类';
   }
-  function chooseAudit(key){if(key!=='overview'&&!config[key])return;activeAudit=key;resultQuery='';resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;renderNavigation();renderFormats();var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.add('category-open');}
+  function chooseAudit(key){if(key!=='overview'&&!config[key])return;reviewSelection={};activeAudit=key;resultQuery='';resultStatusFilter='attention';resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;renderNavigation();renderFormats();controls();var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.add('category-open');}
   function categoryClick(event){var button=event.target.closest('[data-audit-nav]');if(button)chooseAudit(button.getAttribute('data-audit-nav'));}
   els.categoryNav.addEventListener('click',categoryClick);els.overviewCards.addEventListener('click',categoryClick);
   els.categorySearch.addEventListener('input',renderNavigation);els.categoryState.addEventListener('change',renderNavigation);
   els.btnBackCategories.addEventListener('click',function(){var layout=document.querySelector&&document.querySelector('.audit-layout');if(layout)layout.classList.remove('category-open');});
   if(document.addEventListener)document.addEventListener('click',function(event){var button=event.target.closest('[data-state-filter]');if(button){if(button.getAttribute('data-state-filter')==='off'){openSettings();return;}els.categoryState.value=button.getAttribute('data-state-filter');var layout=document.querySelector('.audit-layout');if(layout)layout.classList.remove('category-open');renderNavigation();}});
+  var tableBindings={tableAlignment:'tableAlignmentTarget',cellVerticalAlignment:'cellVerticalTarget',tableTextAlignment:'tableTextTarget'};
+  var tableCheckBindings={tableAlignment:'checkTableAlignment',cellVerticalAlignment:'checkCellVertical',tableTextAlignment:'checkTableText'};
+  function updateTableTargets(){els.checkImageAlignment.checked=!!(draft&&draft.imageAlignment);Object.keys(tableCheckBindings).forEach(function(k){els[tableCheckBindings[k]].checked=!!(draft&&draft[k]);});els.imageAlignmentTarget.disabled=els.imageReferenceTarget.disabled=!draft||!draft.imageAlignment;Object.keys(tableBindings).forEach(function(k){els[tableBindings[k]].disabled=!draft||!draft[k];});}
   function renderSettings() {
     els.auditOptions.innerHTML = auditGroups.map(function (group) {
-      return '<fieldset class="audit-group"><legend>' + group[0] + '</legend>' + group[1].map(function (item) {
+      return '<details class="settings-group"'+(group===auditGroups[0]?' open':'')+'><summary>' + group[0] + '</summary><div class="audit-group">' + group[1].map(function (item) {
         return '<label class="audit-option' + '' + '"><input type="checkbox" data-audit="' + item[0] + '"' + (draft[item[0]] ? ' checked' : '') + '><span>' + item[1] + '</span><small>' + '扫描后确认支持' + '</small></label>';
-      }).join('') + '</fieldset>';
+      }).join('') + '</div></details>';
     }).join('');
+    updateTableTargets();
   }
   var settingsReturn = null;
   function openSettings() {
@@ -152,10 +160,12 @@
   els.btnSettingsCancel.addEventListener('click', closeSettings);
   els.btnSettingsDefault.addEventListener('click', function () {draft = model.preset('font');draftTemplate=reviewModel.normalize({});fillRuleInputs({mode:'distribution'});fillTemplateInputs();renderSettings();});
   if(document.addEventListener)document.addEventListener('click',function(event){var button=event.target.closest('[data-preset]');if(button&&draft){draft=model.preset(button.getAttribute('data-preset'));renderSettings();}});
+  els.checkImageAlignment.addEventListener('change',function(){if(draft){draft.imageAlignment=els.checkImageAlignment.checked;updateTableTargets();}});
+  els.tableAuditOptions.addEventListener('change',function(event){var key=event.target.getAttribute('data-audit');if(draft&&Object.prototype.hasOwnProperty.call(tableBindings,key)){draft[key]=event.target.checked;updateTableTargets();}});
   els.auditOptions.addEventListener('change', function (event) {
-    var key=event.target.getAttribute('data-audit'); if (draft && auditKeys.indexOf(key)>=0) draft[key] = event.target.checked;
+    var key=event.target.getAttribute('data-audit'); if (draft && auditKeys.indexOf(key)>=0) {draft[key] = event.target.checked;updateTableTargets();}
   });
-  var ruleBindings={mode:'ruleMode',fonts:'ruleFonts',sizes:'ruleSizes',alignment:'ruleAlignment',lineRule:'ruleLine',lineValue:'ruleLineValue',TopMargin:'ruleTop',BottomMargin:'ruleBottom',LeftMargin:'ruleLeft',RightMargin:'ruleRight'};
+  var ruleBindings={paper:'rulePaper',blackOnly:'ruleBlack',forbidEmphasis:'ruleEmphasis',forbidHighlight:'ruleHighlight',forbidEmpty:'ruleEmpty',forbidHeader:'ruleHeader',forbidPageNumber:'rulePageNumber',mode:'ruleMode',fonts:'ruleFonts',sizes:'ruleSizes',alignment:'ruleAlignment',lineRule:'ruleLine',lineValue:'ruleLineValue',TopMargin:'ruleTop',BottomMargin:'ruleBottom',LeftMargin:'ruleLeft',RightMargin:'ruleRight'};
   function fillRuleInputs(input){Object.keys(ruleBindings).forEach(function(k){els[ruleBindings[k]].value=input[k]==null?(k==='mode'?'distribution':''):input[k];});}
   function saveSettings(andScan){
     var input={};Object.keys(ruleBindings).forEach(function(k){input[k]=els[ruleBindings[k]].value;});
@@ -172,9 +182,9 @@
   var roleBindings={cnFonts:'roleCnFonts',enFonts:'roleEnFonts',sizes:'roleSizes',alignment:'roleAlignment',lineRule:'roleLine',lineValue:'roleLineValue',indentChars:'roleIndentChars',firstLinePt:'roleFirstLine',spaceBefore:'roleBefore',spaceAfter:'roleAfter'};
   function fillRoleInputs(role){editingRole=role;els.roleSelect.value=role;var values=draftTemplate.roles[role]||{};Object.keys(roleBindings).forEach(function(k){var value=values[k];els[roleBindings[k]].value=Array.isArray(value)?value.join(', '):value==null?'':value;});}
   function saveRoleDraft(){var candidate=JSON.parse(JSON.stringify(draftTemplate)),values={};Object.keys(roleBindings).forEach(function(k){values[k]=els[roleBindings[k]].value;});candidate.roles[editingRole]=values;draftTemplate=reviewModel.normalize(candidate);}
-  function fillTemplateInputs(){els.templateName.value=draftTemplate.name;els.templateFirstRow.checked=draftTemplate.firstRowHeader;els.templateStyleRoles.value=Object.keys(draftTemplate.styleRoles).map(function(k){return k+'='+draftTemplate.styleRoles[k];}).join('\n');fillRoleInputs('body');}
+  function fillTemplateInputs(){els.submissionMaxPages.value=draftTemplate.submissionRules.maxPages==null?'':draftTemplate.submissionRules.maxPages;els.submissionToc.value=draftTemplate.submissionRules.forbidToc?'1':'';els.submissionCover.value=draftTemplate.submissionRules.forbidCover?'1':'';els.submissionTerms.value=draftTemplate.submissionRules.identityTerms.join(', ');els.imageAlignmentTarget.value=draftTemplate.imageRules.alignment==null?'':draftTemplate.imageRules.alignment;els.imageReferenceTarget.value=draftTemplate.imageRules.relativeTo==null?'0':draftTemplate.imageRules.relativeTo;Object.keys(tableBindings).forEach(function(k){els[tableBindings[k]].value=draftTemplate.tableRules[k]==null?'':draftTemplate.tableRules[k];});updateTableTargets();els.templateName.value=draftTemplate.name;els.templateFirstRow.checked=draftTemplate.firstRowHeader;els.templateStyleRoles.value=Object.keys(draftTemplate.styleRoles).map(function(k){return k+'='+draftTemplate.styleRoles[k];}).join('\n');fillRoleInputs('body');}
   function readTemplateDraft(globalInput){
-    saveRoleDraft();var candidate=JSON.parse(JSON.stringify(draftTemplate));candidate.checks=Object.assign({},draft);candidate.name=els.templateName.value;candidate.mode=globalInput.mode;candidate.global=globalInput;candidate.firstRowHeader=els.templateFirstRow.checked;candidate.styleRoles={};
+    saveRoleDraft();var candidate=JSON.parse(JSON.stringify(draftTemplate));candidate.checks=Object.assign({},draft);candidate.name=els.templateName.value;candidate.mode=globalInput.mode;candidate.global=globalInput;candidate.firstRowHeader=els.templateFirstRow.checked;candidate.styleRoles={};candidate.submissionRules={maxPages:els.submissionMaxPages.value,forbidToc:els.submissionToc.value,forbidCover:els.submissionCover.value,identityTerms:els.submissionTerms.value};candidate.imageRules={alignment:els.imageAlignmentTarget.value,relativeTo:els.imageReferenceTarget.value};candidate.tableRules={};Object.keys(tableBindings).forEach(function(k){candidate.tableRules[k]=els[tableBindings[k]].value;});
     els.templateStyleRoles.value.split(/\r?\n/).forEach(function(line){if(!line.trim())return;var at=line.lastIndexOf('=');if(at<1)throw Error('样式映射请使用“样式名=角色”');var name=line.slice(0,at).trim(),role=line.slice(at+1).trim();Object.keys(reviewModel.roles).forEach(function(k){if(reviewModel.roles[k]===role)role=k;});if(['__proto__','prototype','constructor'].indexOf(name)>=0)throw Error('样式名无效');candidate.styleRoles[name]=role;});
     return reviewModel.normalize(candidate);
   }
@@ -185,6 +195,7 @@
   function downloadText(text,name,type){var blob=new Blob([text],{type:type||'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);}
   els.roleSelect.addEventListener('change',function(){var next=els.roleSelect.value;templateAction(function(){saveRoleDraft();fillRoleInputs(next);});if(editingRole!==next)els.roleSelect.value=editingRole;});
   els.btnSaveTemplate.addEventListener('click',function(){templateAction(function(){var t=readTemplateDraft(globalInputs()),templates=savedTemplates().filter(function(p){return p.name!==t.name;});if(templates.length>=30)throw Error('最多保存 30 个模板');templates.push(t);window.localStorage.setItem(templatesKey,JSON.stringify(templates));renderTemplateOptions();els.settingsMessage.textContent='模板已保存到本机；点击“保存”或“保存并扫描”应用当前设置。';});});
+  els.btnProjectTemplate.addEventListener('click',function(){draftTemplate=reviewModel.projectTemplate();draft=model.preset('font');Object.keys(draft).forEach(function(k){draft[k]=!!draftTemplate.checks[k];});fillRuleInputs(draftTemplate.global);fillTemplateInputs();renderSettings();els.settingsMessage.textContent='已载入 10.2 条款示例草稿。请填写身份词，页数限制按项目决定启用；保存并扫描后生效。';});
   els.btnLoadTemplate.addEventListener('click',function(){templateAction(function(){if(els.templateSelect.value==='')throw Error('请先选择模板');var t=savedTemplates()[Number(els.templateSelect.value)];if(!t)throw Error('模板不存在');draftTemplate=t;if(Object.keys(t.checks).length){draft=model.preset('font');Object.keys(t.checks).forEach(function(k){draft[k]=t.checks[k];});renderSettings();}fillRuleInputs(Object.assign({mode:t.mode},t.global));fillTemplateInputs();els.settingsMessage.textContent='模板已载入，保存设置后应用。';});});
   els.btnExportTemplate.addEventListener('click',function(){templateAction(function(){var t=readTemplateDraft(globalInputs());downloadText(reviewModel.exportTemplate(t),t.name.replace(/[\\/:*?"<>|]/g,'_')+'.json');els.settingsMessage.textContent='已发起模板下载，文件仅含规则。';});});
   els.btnImportTemplate.addEventListener('click',function(){if(els.templateFile.click)els.templateFile.click();});
@@ -196,6 +207,7 @@
     [14,'深黄色','#808000'],[11,'绿色','#008000'],[10,'青色','#008080'],[9,'深蓝色','#000080'],
     [13,'深红色','#800000'],[15,'灰色','#808080'],[1,'黑色','#000000'],[8,'白色','#ffffff']
   ];
+  els.reviewMarkColor.innerHTML=colors.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>';}).join('');els.reviewMarkColor.value='6';
   var colorIndex = 7;
   try {
     var savedColor = Number(window.localStorage.getItem('font-audit-mark-color'));
@@ -218,7 +230,7 @@
   }
   function number(value) { return Number(value).toLocaleString('zh-CN'); }
   function selected() { return state.result && state.result.fonts.find(function (f) {return f.name === state.selected;}); }
-  function status(message, type) { els.status.textContent = message; els.status.className = 'status ' + (type || ''); }
+  function status(message, type) { els.status.textContent=message;els.status.className='status '+(type||'');els.statusSummary.textContent=(type==='error'?'⚠ ':type==='success'?'✓ ':'')+String(message).split(/[。；\n]/)[0].slice(0,62)+' ⓘ';els.statusDetails.open=type==='error'; }
   function controls() {
     var font = selected(), count = font ? font.locations.length : 0;
     els.btnScan.disabled = state.busy || !enabledCount();
@@ -226,7 +238,8 @@
     els.auditScope.disabled = state.busy;
     els.btnView.disabled = state.busy || !state.result;
     els.btnUndoFormat.disabled=state.busy;els.btnExportFormatBackup.disabled=state.busy;
-    els.reviewActions.hidden=!reviewResult;var selectedCount=Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}).length;els.reviewSelectionCount.textContent='已选 '+selectedCount+' 项修复';els.btnPreviewSelected.disabled=state.busy||!selectedCount||!!resultStale||configChanged;
+    var tableTotals=reviewResult&&reviewResult.summary&&reviewResult.summary.tableAudit;els.tableProblemSummary.hidden=true;if(tableTotals)els.tableProblemSummary.textContent='表格对齐审查：已读取 '+tableTotals.checked+' 张表，存在问题 '+tableTotals.problems+' 张表，待复核 '+tableTotals.manual+' 张表（分别按表去重）。在表格检查分类中查看红色问题项并定位。';
+    els.reviewActions.hidden=true;var selectedCount=Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}).length;els.reviewSelectionCount.textContent='已选 '+selectedCount+' 项修复';els.btnPreviewAllIssues.disabled=state.busy||!reviewResult||!(reviewResult.issues||[]).some(function(i){return i.repairable;})||!!resultStale||configChanged;els.btnMarkReview.disabled=state.busy||!selectedCount||!els.allowReviewMarks.checked||!!resultStale||configChanged;els.btnClearReviewMarks.disabled=state.busy;els.btnPreviewSelected.disabled=state.busy||!selectedCount||!!resultStale||configChanged;
     els.btnReport.disabled = state.busy || !reportSnapshot;
     els.btnExport.disabled = state.busy || !state.result || !state.result.fonts.length;
     els.btnHighlight.disabled = state.busy || !!resultStale || !font || state.result.host !== 'wps';
@@ -373,8 +386,9 @@
     if(!enabledCount()){status('请先在设置中启用审计内容。');return;}
     hideProgress();els.replaceConfirm.hidden=true;
     cancelScan=false;scanStarted=Date.now();els.scanProgress.hidden=false;els.btnCancelScan.disabled=false;
-    reportSnapshot=null;formatResult=null;reviewResult=null;reviewOverrides={};reviewSelection={};formatFixToken=null;els.formatFixDialog.hidden=true;configChanged=false;resultStale='';
+    reportSnapshot=null;formatResult=null;submissionResult=null;reviewResult=null;reviewOverrides={};reviewSelection={};activeReviewMarkId='';resultStatusFilter='attention';resultPage=0;formatFixToken=null;els.formatFixDialog.hidden=true;configChanged=false;resultStale='';
     state.result=null;state.selected='';state.position=-1;
+    var submissionExpected=null;
     session={checks:auditKeys.map(function(key){return {key:key,name:auditName(key),enabled:!!config[key]};}),rules:JSON.parse(JSON.stringify(rules)),reviewTemplate:reviewModel.normalize(reviewTemplate)};
     els.fontList.innerHTML='<div class="empty">正在读取文档字体…</div>';
     ['sumFonts','sumChars','sumLocations'].forEach(function(id){els[id].textContent='—';});
@@ -382,11 +396,13 @@
     var timer=setInterval(function(){els.scanProgressDetail.textContent='已用时 '+Math.floor((Date.now()-scanStarted)/1000)+' 秒'+(cancelScan?' · 正在等待安全检查点停止…':' · 请保持文档不变。');},1000);
     function stopCheck(){if(cancelScan){var e=Error('扫描已取消');e.code='CANCELLED';throw e;}}
     try{
+      if(submissionKeys.some(function(k){return config[k];})&&window.SubmissionAudit&&window.SubmissionAudit.capture)submissionExpected=await window.SubmissionAudit.capture();
       if(config.font){updateScanProgress('正在读取字体',null);var result=await window.FontAudit.scan({shouldCancel:function(){return cancelScan;},onProgress:function(p){stopCheck();updateScanProgress(p.phase==='chunk'?'正在读取字体：'+number(p.scanned)+' / '+number(p.total):'正在读取字体',p.phase==='chunk'&&p.total?Math.min(100,p.scanned/p.total*100):null);}});applyResult(result);}
       else{els.documentName.textContent='正在检查文档格式';els.sumHost.textContent='WPS 文字';els.listCount.textContent='未检查';els.fontList.innerHTML='<div class="empty">字体审计未启用。</div>';renderDetail();}
       stopCheck();
-      var standard={};auditKeys.forEach(function(k){if(k!=='font'&&reviewModel.keys.indexOf(k)<0&&config[k])standard[k]=true;});if(Object.keys(standard).length){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(standard,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
-      if(reviewModel.keys.some(function(k){return config[k];})){updateScanProgress('正在进行结构与角色审查',null);reviewResult=await window.DocumentReview.scan(config,session.reviewTemplate,{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result,requireFormatSnapshot:!!formatResult&&formatResult.items.length>0,onProgress:function(message){updateScanProgress(message,null);}});mergeReviewResult();}
+      var standard={};auditKeys.forEach(function(k){if(k!=='font'&&reviewModel.keys.indexOf(k)<0&&submissionKeys.indexOf(k)<0&&config[k])standard[k]=true;});if(Object.keys(standard).length){updateScanProgress('正在读取其他格式',null);formatResult=await window.DocumentAudit.scan(standard,function(message){updateScanProgress(message,null);},{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result});}
+      if(reviewModel.keys.some(function(k){return config[k];})){updateScanProgress('正在检查图片、表格与段落结构',null);reviewResult=await window.DocumentReview.scan(config,session.reviewTemplate,{shouldCancel:function(){return cancelScan;},requireFontSnapshot:!!state.result,requireFormatSnapshot:!!formatResult&&formatResult.items.length>0,onProgress:function(message){updateScanProgress(message,null);}});mergeReviewResult();}
+      if(submissionKeys.some(function(k){return config[k];})){if(!window.SubmissionAudit)throw Error('项目检查模块未加载，请重新安装完整离线包');updateScanProgress('正在检查项目规则与内容风险',null);submissionResult=await window.SubmissionAudit.scan(config,session.reviewTemplate,{expected:submissionExpected,shouldCancel:function(){return cancelScan;}});if(!formatResult)formatResult={documentName:submissionResult.documentName,items:[]};formatResult.items=formatResult.items.concat(submissionResult.items);}
       stopCheck();captureReport();
       if(window.FontAudit&&typeof window.FontAudit.getActiveDocumentMeta==='function'){
         try{var scannedMeta=await window.FontAudit.getActiveDocumentMeta();if(scannedMeta)currentDocIdentity=scannedMeta.identity;}catch(ignore){}
@@ -405,12 +421,12 @@
     }finally{clearInterval(timer);els.scanProgress.hidden=true;renderDetail();renderFormats();renderScope();}
   }
   function auditName(key) {
-    var name=key; auditGroups.forEach(function(group){group[1].forEach(function(item){if(item[0]===key)name=item[1];});}); return name;
+    var name=model.names[key]||key; auditGroups.forEach(function(group){group[1].forEach(function(item){if(item[0]===key)name=item[1];});}); return name;
   }
   function mergeReviewResult(){if(!reviewResult)return;if(!formatResult)formatResult={documentName:reviewResult.documentName,items:[]};formatResult.items=formatResult.items.filter(function(i){return reviewModel.keys.indexOf(i.key)<0;}).concat(reviewResult.items);}
   function roleSelectHtml(id,current){return '<select data-review-role="'+escapeHtml(id)+'" aria-label="人工确认段落角色"><option value="">保持自动识别</option>'+Object.keys(reviewModel.roles).filter(function(k){return k!=='suspect';}).map(function(k){return '<option value="'+k+'"'+(reviewOverrides[id]===k?' selected':'')+'>'+escapeHtml(reviewModel.roles[k])+'</option>';}).join('')+'</select>';}
   function reviewRowHtml(row){
-    if(row.review){var issue=row.review;return '<div class="review-label">'+escapeHtml(issue.where)+' · '+escapeHtml(issue.roleLabel)+'</div><div class="issue-values"><div><small>当前</small>'+escapeHtml(issue.current)+'</div><div><small>目标 / 建议</small>'+escapeHtml(issue.expected)+'</div></div>'+(issue.repairable?'<div class="review-item-actions"><label class="review-check"><input type="checkbox" data-review-select="'+escapeHtml(issue.id)+'"'+(reviewSelection[issue.id]?' checked':'')+'>加入选中修复</label><button type="button" data-preview-review="'+escapeHtml(issue.id)+'">预览此项修复</button></div>':'<small class="muted">'+(issue.status==='符合'?'符合已配置的这一项规则':'仅检查 / 人工复核；不自动删除文字或处理不确定角色')+'</small>');}
+    if(row.review){var issue=row.review;return '<div class="review-label">'+escapeHtml(issue.where)+' · '+escapeHtml(issue.roleLabel)+'</div><div class="issue-values"><div><small>当前</small>'+escapeHtml(issue.current)+'</div><div><small>目标 / 建议</small>'+escapeHtml(issue.expected)+'</div></div>'+(issue.status==='不符合'&&reviewModel.keys.indexOf(issue.key)>=0?'<div class="detail-highlight"><label><input type="checkbox" data-review-mark-allow="1"'+(els.allowReviewMarks.checked?' checked':'')+'>允许临时高亮</label><select data-review-mark-color="1" aria-label="高亮颜色">'+colors.map(function(c){return '<option value="'+c[0]+'"'+(Number(els.reviewMarkColor.value)===c[0]?' selected':'')+'>'+escapeHtml(c[1])+'</option>';}).join('')+'</select><button type="button" data-review-mark-current="'+escapeHtml(issue.id)+'"'+(state.busy||!els.allowReviewMarks.checked?' disabled':'')+'>高亮当前项目</button><button type="button" data-review-clear-marks="1"'+(state.busy?' disabled':'')+'>清除高亮</button><details class="inline-help"><summary aria-label="高亮说明">ⓘ</summary><p>开启并高亮后，点击其他问题会切换高亮；会先恢复已有标记，保存或编辑前请清除。空单元格可能不可见，浮动图请看锚点。</p></details></div>':'')+(issue.certainty?'<small class="muted">'+escapeHtml(issue.certainty)+'</small>':'')+(issue.manualAllowed?'<label>本次人工复核<select data-submission-confirm="'+escapeHtml(issue.id)+'"><option value="待复核"'+(issue.status==='待复核'?' selected':'')+'>待复核</option><option value="符合"'+(issue.status==='符合'?' selected':'')+'>人工确认符合</option><option value="不符合"'+(issue.status==='不符合'?' selected':'')+'>人工确认不符合</option></select></label><small class="muted">只记录本次扫描的人工结论，重新扫描后需重新核对。</small>':'')+(issue.repairable?'<div class="review-item-actions"><label class="review-check"><input type="checkbox" data-review-select="'+escapeHtml(issue.id)+'"'+(reviewSelection[issue.id]?' checked':'')+'>加入选中修复</label><button type="button" data-preview-review="'+escapeHtml(issue.id)+'">预览此项修复</button></div>':'<small class="muted">'+(issue.status==='符合'?'符合已配置的这一项规则':'仅检查 / 人工复核；不自动删除文字或处理不确定角色')+'</small>');}
     return row.paragraphId?'<div class="issue-role"><span>角色：'+escapeHtml(reviewModel.roles[row.role]||'—')+'</span>'+roleSelectHtml(row.paragraphId,row.role)+'</div>':'';
   }
   var STANDARD_SIZES=[[42,'初号'],[36,'小初'],[26,'一号'],[24,'小一'],[22,'二号'],[18,'小二'],[16,'三号'],[15,'小三'],[14,'四号'],[12,'小四'],[10.5,'五号'],[9,'小五'],[7.5,'六号'],[6.5,'小六'],[5.5,'七号'],[5,'八号']];
@@ -454,14 +470,18 @@
     }
     return '';
   }
+  function locateAudit(key,loc){return submissionKeys.indexOf(key)>=0?window.SubmissionAudit.locate(loc):reviewModel.keys.indexOf(key)>=0?window.DocumentReview.locate(loc):window.DocumentAudit.locate(loc);}
+  function objectAudit(key){return key==='imageAlignment'||reviewModel.tableKeys.indexOf(key)>=0;}
+  function filteredFormatEntries(item){return item.rows.map(function(row,index){return {row:row,index:index,judge:model.judge(item.key,row,session&&session.rules)};}).filter(function(e){return (!objectAudit(item.key)||resultStatusFilter==='all'||e.judge==='不符合'||e.judge==='待复核')&&(model.pretty(item.key,e.row)+' '+e.judge).toLowerCase().indexOf(resultQuery.toLowerCase())>=0;});}
   function renderFormats() {
     els.formatResults.hidden=activeAudit==='overview'||activeAudit==='font';
     if(els.formatResults.hidden)return;
     var item=formatResult&&formatResult.items.find(function(i){return i.key===activeAudit;});
     var stateLabel=checkState(activeAudit);
     if(!item){els.formatResults.innerHTML='<div class="section-heading"><h2>'+escapeHtml(auditName(activeAudit))+'</h2><span>'+stateLabel+'</span></div><div class="empty">'+(stateLabel==='未启用'?'请在设置中启用此项目，保存并扫描。':'扫描完成后在此查看结果。')+'</div>';return;}
-    var entries=item.rows.map(function(row,index){return {row:row,index:index,judge:model.judge(item.key,row,session&&session.rules)};}).filter(function(e){return (model.pretty(item.key,e.row)+' '+e.judge).toLowerCase().indexOf(resultQuery.toLowerCase())>=0;});
-    entries.sort(function(a,b){return resultOrder==='name'?model.pretty(item.key,a.row).localeCompare(model.pretty(item.key,b.row)):(resultOrder==='attention'?({不符合:0,待复核:1,仅统计:2,符合:3}[a.judge]-{不符合:0,待复核:1,仅统计:2,符合:3}[b.judge])||b.row.count-a.row.count:b.row.count-a.row.count);});
+    var entries=filteredFormatEntries(item);
+    var isTableCheck=reviewModel.tableKeys.indexOf(item.key)>=0;
+    entries.sort(function(a,b){if(isTableCheck&&resultOrder==='count'){var rank={不符合:0,待复核:1,仅统计:2,符合:3};return rank[a.judge]-rank[b.judge]||(a.row.review.tableId||0)-(b.row.review.tableId||0);}return resultOrder==='name'?model.pretty(item.key,a.row).localeCompare(model.pretty(item.key,b.row)):(resultOrder==='attention'?({不符合:0,待复核:1,仅统计:2,符合:3}[a.judge]-{不符合:0,待复核:1,仅统计:2,符合:3}[b.judge])||b.row.count-a.row.count:b.row.count-a.row.count);});
     var pages=Math.max(1,Math.ceil(entries.length/20));resultPage=Math.min(resultPage,pages-1);
     var pageEntries=entries.slice(resultPage*20,resultPage*20+20);
     var activeEntry=pageEntries.find(function(e){return e.index===selectedFormatRow;})||pageEntries.find(function(e){return e.row.review;})||pageEntries[0]||null;
@@ -471,8 +491,8 @@
       var row=entry.row, title=row.review?row.review.title:model.pretty(item.key,row);
       var share=Math.min(100,(row.count||0)/totalCount*100);
       var chip=item.key==='color'&&row.values?colorChipHtml(row.values.Color):'';
-      return '<button type="button" class="format-item'+(entry.index===selectedFormatRow?' selected':'')+'" data-format-select="'+entry.index+'" aria-pressed="'+(entry.index===selectedFormatRow)+'"><span class="format-item-title">'+chip+'<span title="'+escapeHtml(title)+'">'+escapeHtml(title)+'</span></span><span class="format-item-count">'+number(row.count)+' 处</span><span class="format-item-sub"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><span>'+share.toFixed(1)+'%</span></span><span class="distribution"><i style="width:'+share.toFixed(1)+'%"></i></span></button>';
-    }).join(''):'<div class="empty">'+(resultQuery?'没有匹配结果。':'本次范围内未发现项目。')+'</div>';
+      return '<button type="button" class="format-item'+(isTableCheck&&entry.judge==='不符合'?' table-failure':'')+(entry.index===selectedFormatRow?' selected':'')+'" data-format-select="'+entry.index+'" aria-pressed="'+(entry.index===selectedFormatRow)+'"><span class="format-item-title">'+chip+'<span title="'+escapeHtml(title)+'">'+escapeHtml(title)+'</span></span>'+(isTableCheck&&row.review?'<span class="table-current-target">'+escapeHtml(row.review.current)+' → '+escapeHtml(row.review.expected)+'</span>':'')+(row.review&&reviewSelection[row.review.id]?'<span class="badge">已勾选</span>':'')+'<span class="format-item-count">'+number(row.count)+' 处</span><span class="format-item-sub"><span class="badge '+(entry.judge==='不符合'?'fail':entry.judge==='待复核'?'attention':'')+'">'+entry.judge+'</span><span>'+share.toFixed(1)+'%</span></span><span class="distribution"><i style="width:'+share.toFixed(1)+'%"></i></span></button>';
+    }).join(''):'<div class="empty">'+(resultQuery?'没有匹配结果。':objectAudit(item.key)&&resultStatusFilter!=='all'?'当前没有不符合或待复核项。选择“全部”可查看合格及仅统计项目；未设目标时请先配置并重新扫描。':'本次范围内未发现项目。')+'</div>';
 
     var detailHtml='<div class="detail-empty">选择左侧项目，查看详情与定位</div>';
     if(activeEntry){
@@ -487,7 +507,7 @@
         +'<div class="format-detail-head"><span class="badge '+(activeEntry.judge==='不符合'?'fail':activeEntry.judge==='待复核'?'attention':'')+'">'+activeEntry.judge+'</span><h3>'+chip+escapeHtml(title)+'</h3></div>'
         +'<details class="raw-values"><summary>查看原始属性</summary><div>'+escapeHtml(row.value)+'</div></details>'
         +attrReplaceHtml(item,row)
-        +(reviewModel.keys.indexOf(item.key)>=0?reviewRowHtml(row):'')
+        +(reviewModel.keys.indexOf(item.key)>=0||submissionKeys.indexOf(item.key)>=0?reviewRowHtml(row):'')
         +'<div class="locations-heading"><h4>匹配位置</h4><div class="navigation"><button type="button" data-format-nav="-1" aria-label="上一处"'+(state.busy||!navCount?' disabled':'')+'>↑</button><span>'+(formatLocPos+1)+' / '+locs.length+'</span><button type="button" data-format-nav="1" aria-label="下一处"'+(state.busy||!navCount?' disabled':'')+'>↓</button></div></div>'
         +'<div class="locations">'+locHtml+'</div>'
         +(row.count>locs.length?'<p class="muted">定位列表展示前 '+locs.length+' 处；批量替换覆盖全部 '+number(row.count)+' 处匹配。</p>':'');
@@ -495,9 +515,11 @@
 
     els.formatResults.innerHTML='<div class="format-workspace">'
       +'<section class="format-list-section"><div class="section-heading"><h2>'+escapeHtml(auditName(item.key))+'</h2><span>'+stateLabel+'</span></div>'
-      +'<p class="muted format-summary-line">'+escapeHtml(model.ruleSummary(session&&session.rules))+'</p>'
+      +(isTableCheck&&item.tableSummary?'<p class="compact-audit-count">问题 '+item.tableSummary.problems+' 表 · 待复核 '+item.tableSummary.manual+' 表 · 已读 '+item.tableSummary.checked+' 表</p>':'')
+      +'<details class="inline-help"><summary>ⓘ 检查说明</summary><p class="muted format-summary-line">'+escapeHtml(item.key==='imageAlignment'?'图片整体对齐：嵌入型按独立段落核对，浮动型按对齐定位及配置参照核对；复杂对象需人工复核。':reviewModel.tableKeys.indexOf(item.key)>=0?'目标以本次扫描配置为准；明确问题可预览修复，待复核项人工处理。':model.ruleSummary(session&&session.rules))+'</p></details>'
       +(['部分完成','无法读取','未完成'].indexOf(stateLabel)>=0?'<p class="config-notice">部分内容无法读取，不可据此断言不存在问题。</p>':stateLabel==='待复核'?'<p class="config-notice">存在需人工确认的项目，不代表这些差异都是错误。</p>':'')
-      +'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>数量 ↓</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注</option></select></div>'
+      +(objectAudit(item.key)?'<div class="result-selection"><label>显示<select id="formatStatusFilter" aria-label="结果状态筛选"><option value="attention"'+(resultStatusFilter==='attention'?' selected':'')+'>仅问题 / 待复核</option><option value="all"'+(resultStatusFilter==='all'?' selected':'')+'>全部（含合格）</option></select></label><button type="button" data-review-select-all="1"'+(state.busy||resultStale||configChanged||!entries.some(function(e){return e.row.review&&e.row.review.repairable;})?' disabled':'')+' title="全选当前筛选下所有分页中的明确可修复项">全选可修复项</button><button type="button" data-review-clear-selection="1"'+(state.busy?' disabled':'')+'>清空</button><button type="button" data-preview-current-selection="1"'+(state.busy||resultStale||configChanged||!Object.keys(reviewSelection).some(function(k){return reviewSelection[k];})?' disabled':'')+'>预览修复（'+Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}).length+'）</button><details class="inline-help"><summary>ⓘ 更多批量操作</summary><button type="button" data-review-preview-all="1">预览全部分类的可修复问题</button><p>选择当前筛选下跨页的明确可修复项，使用已保存目标；改目标后重新扫描。</p></details></div>':'')
+      +'<div class="result-tools"><input id="formatSearch" type="search" aria-label="搜索格式结果" placeholder="搜索属性或判断" value="'+escapeHtml(resultQuery)+'"><select id="formatOrder" aria-label="结果排序"><option value="count"'+(resultOrder==='count'?' selected':'')+'>'+(isTableCheck?'问题优先':'数量 ↓')+'</option><option value="name"'+(resultOrder==='name'?' selected':'')+'>名称</option><option value="attention"'+(resultOrder==='attention'?' selected':'')+'>待关注</option></select></div>'
       +'<div class="font-list">'+listHtml+'</div>'
       +'<div class="result-page"><button type="button" data-result-page="-1"'+(resultPage===0?' disabled':'')+'>上一页</button><small>'+(resultPage+1)+' / '+pages+' 页 · '+entries.length+' 项</small><button type="button" data-result-page="1"'+(resultPage===pages-1?' disabled':'')+'>下一页</button></div>'
       +'</section>'
@@ -560,13 +582,21 @@
     });
   }
   els.formatResults.addEventListener('input',function(event){
-    if(event.target.id==='formatSearch'){var cursor=event.target.selectionStart;resultQuery=event.target.value;resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;attrPickerOpen=false;renderFormats();var input=document.getElementById('formatSearch');if(input&&input.focus){input.focus();if(input.setSelectionRange)input.setSelectionRange(cursor,cursor);}return;}
+    if(event.target.id==='formatSearch'){var cursor=event.target.selectionStart;resultQuery=event.target.value;reviewSelection={};controls();resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;attrPickerOpen=false;renderFormats();var input=document.getElementById('formatSearch');if(input&&input.focus){input.focus();if(input.setSelectionRange)input.setSelectionRange(cursor,cursor);}return;}
     if(event.target.id==='attrCustomSize'){var c=event.target.selectionStart;attrTargetValue=event.target.value;attrConfirmOpen=false;attrPickerOpen=false;renderFormats();var el=document.getElementById('attrCustomSize');if(el&&el.focus){el.focus();if(el.setSelectionRange)el.setSelectionRange(c,c);}}
   });
-  els.formatResults.addEventListener('change',function(event){if(event.target.getAttribute&&event.target.getAttribute('data-review-select')){reviewSelection[event.target.getAttribute('data-review-select')]=event.target.checked;controls();return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-role')){if(state.busy||!reviewResult||resultStale)return;var id=event.target.getAttribute('data-review-role');if(event.target.value)reviewOverrides[id]=event.target.value;else delete reviewOverrides[id];reviewResult=window.DocumentReview.evaluate(session.reviewTemplate,session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{}),reviewOverrides);reviewSelection={};formatFixToken=null;mergeReviewResult();captureReport();renderFormats();controls();return;}if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;renderFormats();}});
+  els.formatResults.addEventListener('change',function(event){if(event.target.getAttribute&&event.target.getAttribute('data-submission-confirm')){return action(async function(){submissionResult=await window.SubmissionAudit.confirm(event.target.getAttribute('data-submission-confirm'),event.target.value);formatResult.items=formatResult.items.filter(function(i){return submissionKeys.indexOf(i.key)<0;}).concat(submissionResult.items);captureReport();renderFormats();renderNavigation();status('已记录本次人工复核，重新扫描后需重新确认。');});}if(event.target.getAttribute&&event.target.getAttribute('data-review-mark-allow')){els.allowReviewMarks.checked=event.target.checked;renderFormats();if(!event.target.checked&&activeReviewMarkId)return clearReviewMarks();return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-mark-color')){els.reviewMarkColor.value=event.target.value;return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-select')){reviewSelection[event.target.getAttribute('data-review-select')]=event.target.checked;controls();renderFormats();return;}if(event.target.getAttribute&&event.target.getAttribute('data-review-role')){if(state.busy||!reviewResult||resultStale)return;var id=event.target.getAttribute('data-review-role');if(event.target.value)reviewOverrides[id]=event.target.value;else delete reviewOverrides[id];reviewResult=window.DocumentReview.evaluate(session.reviewTemplate,session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{}),reviewOverrides);reviewSelection={};formatFixToken=null;mergeReviewResult();captureReport();renderFormats();controls();return;}if(event.target.id==='formatStatusFilter'){resultStatusFilter=event.target.value==='all'?'all':'attention';reviewSelection={};controls();resultPage=0;selectedFormatRow=-1;formatLocPos=-1;renderFormats();return;}if(event.target.id==='formatOrder'){resultOrder=event.target.value;resultPage=0;selectedFormatRow=-1;formatLocPos=-1;attrConfirmOpen=false;renderFormats();}});
   els.formatResults.addEventListener('click',function(event){
+    var markCurrent=event.target.closest('[data-review-mark-current]');if(markCurrent)return markReviewIds([markCurrent.getAttribute('data-review-mark-current')]);
+    if(event.target.closest('[data-review-clear-marks]'))return clearReviewMarks();
+
+    if(event.target.closest('[data-review-preview-all]')){if(!reviewResult)return;return previewReview(reviewResult.issues.filter(function(i){return i.repairable;}).map(function(i){return i.id;}));}
+    if(event.target.closest('[data-review-select-all]')){if(state.busy||resultStale||configChanged)return;var item=formatResult&&formatResult.items.find(function(i){return i.key===activeAudit;});if(!item)return;reviewSelection={};filteredFormatEntries(item).forEach(function(e){if(e.row.review&&e.row.review.repairable)reviewSelection[e.row.review.id]=true;});controls();renderFormats();status('已全选当前筛选范围内的可修复项（包含所有分页）。请预览核对后执行。');return;}
+    if(event.target.closest('[data-review-clear-selection]')){if(state.busy)return;reviewSelection={};controls();renderFormats();return;}
+    if(event.target.closest('[data-preview-current-selection]'))return previewReview(Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}));
+
     var sel=event.target.closest('[data-format-select]');
-    if(sel&&!state.busy){selectedFormatRow=Number(sel.getAttribute('data-format-select'));formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;renderFormats();return;}
+    if(sel&&!state.busy){selectedFormatRow=Number(sel.getAttribute('data-format-select'));formatLocPos=-1;attrPickerOpen=false;attrTargetValue='';attrConfirmOpen=false;renderFormats();if(activeReviewMarkId&&els.allowReviewMarks.checked){var currentItem=formatResult.items.find(function(i){return i.key===activeAudit;}),currentIssue=currentItem&&currentItem.rows[selectedFormatRow]&&currentItem.rows[selectedFormatRow].review;if(currentIssue&&currentIssue.status==='不符合')return markReviewIds([currentIssue.id]);return clearReviewMarks();}return;}
     var toggle=event.target.closest('[data-attr-picker-toggle]');
     if(toggle&&!state.busy){attrPickerOpen=!attrPickerOpen;renderFormats();return;}
     var opt=event.target.closest('[data-attr-option]');
@@ -586,12 +616,12 @@
       var delta=Number(nav.getAttribute('data-format-nav'));
       var next=formatLocPos<0?(delta<0?row.locations.length-1:0):(formatLocPos+delta+row.locations.length)%row.locations.length;
       var targetLoc=row.locations[next];
-      action(async function(){if(reviewModel.keys.indexOf(activeAudit)>=0)await window.DocumentReview.locate(targetLoc);else await window.DocumentAudit.locate(targetLoc);formatLocPos=next;renderFormats();status('已定位：'+targetLoc.label,'success');});
+      action(async function(){await locateAudit(activeAudit,targetLoc);formatLocPos=next;renderFormats();status('已定位：'+targetLoc.label,'success');});
       return;
     }
     var button=event.target.closest('[data-format-location]');if(!button||state.busy||!formatResult||resultStale)return;
     var item=formatResult.items.find(function(i){return i.key===activeAudit;}), rIdx=Number(button.getAttribute('data-format-row')), lIdx=Number(button.getAttribute('data-format-location')), loc=item.rows[rIdx].locations[lIdx];
-    action(async function(){if(reviewModel.keys.indexOf(activeAudit)>=0)await window.DocumentReview.locate(loc);else await window.DocumentAudit.locate(loc);formatLocPos=lIdx;renderFormats();status('已定位：'+loc.label,'success');});
+    action(async function(){await locateAudit(activeAudit,loc);formatLocPos=lIdx;renderFormats();status('已定位：'+loc.label,'success');});
   });
   async function scan() {return action(refreshScan);}
   async function navigate(index) {
@@ -822,15 +852,22 @@
   });});
   function showFormatProgress(p){showReplaceProgress(p);els.replaceProgressTitle.textContent=els.replaceProgressTitle.textContent.replace(/字体替换/g,'格式修复').replace(/替换/g,'修复').replace(/字体/g,'格式');}
   function closeFormatFix(){els.formatFixDialog.hidden=true;formatFixToken=null;}
-  async function previewReview(ids){return action(async function(){if(!reviewResult||resultStale||configChanged)throw Error('请先按当前配置完成角色审查扫描');var enabled=session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{});var preview=await window.DocumentReview.preview(ids,session.reviewTemplate,enabled,reviewOverrides);formatFixToken=preview.token;els.formatFixSummary.textContent=preview.issues.length+' 项问题 / '+preview.entries+' 个格式范围。'+preview.backup;els.formatFixItems.innerHTML=preview.issues.map(function(i){return '<div class="fix-preview-item"><strong>'+escapeHtml(i.where)+' · '+escapeHtml(i.role)+'</strong><small>当前：'+escapeHtml(i.current)+'</small><small>目标：'+escapeHtml(i.expected)+'</small></div>';}).join('');els.confirmFormatCopy.checked=false;els.btnApplyFormatFix.disabled=true;els.formatFixDialog.hidden=false;if(els.formatFixCard.focus)els.formatFixCard.focus();status('修复预览已生成，尚未修改文档。');});}
+  async function previewReview(ids){return action(async function(){if(!reviewResult||resultStale||configChanged)throw Error('请先按当前配置完成角色审查扫描');var enabled=session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{});status('正在核对选中范围并准备修复预览，请等待…','busy');var preview=await window.DocumentReview.preview(ids,session.reviewTemplate,enabled,reviewOverrides);formatFixToken=preview.token;els.formatFixSummary.textContent=preview.issues.length+' 项问题 / '+preview.entries+' 个格式范围。'+preview.backup;els.formatFixItems.innerHTML=preview.issues.map(function(i){return '<div class="fix-preview-item"><strong>'+escapeHtml(i.where)+' · '+escapeHtml(i.role)+'</strong><small>当前：'+escapeHtml(i.current)+'</small><small>目标：'+escapeHtml(i.expected)+'</small></div>';}).join('');els.confirmFormatCopy.checked=false;els.btnApplyFormatFix.disabled=true;els.formatFixDialog.hidden=false;if(els.formatFixCard.focus)els.formatFixCard.focus();status('修复预览已生成，尚未修改文档。');});}
   els.btnPreviewSelected.addEventListener('click',function(){return previewReview(Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}));});
+  els.btnPreviewAllIssues.addEventListener('click',function(){if(!reviewResult)return;return previewReview(reviewResult.issues.filter(function(i){return i.repairable;}).map(function(i){return i.id;}));});
+  els.allowReviewMarks.addEventListener('change',controls);
+  async function markReviewIds(ids){return action(async function(){if(!els.allowReviewMarks.checked)throw Error('请先勾选允许临时高亮');if(!reviewResult||resultStale||configChanged)throw Error('请先按当前配置重新扫描');var enabled=session.checks.reduce(function(all,c){all[c.key]=c.enabled;return all;},{});await window.DocumentReview.mark(ids,session.reviewTemplate,enabled,reviewOverrides,Number(els.reviewMarkColor.value));activeReviewMarkId=ids.length===1?ids[0]:'';status('已高亮当前项目，保存前请清除。','success');});}
+  els.btnMarkReview.addEventListener('click',function(){return markReviewIds(Object.keys(reviewSelection).filter(function(k){return reviewSelection[k];}));});
+  async function clearReviewMarks(){return action(async function(){var info=await window.DocumentReview.clearMarks();activeReviewMarkId='';status('已清除临时高亮并恢复原色：'+(info.cleared||0)+' 个范围。','success');});}
+  els.btnClearReviewMarks.addEventListener('click',clearReviewMarks);
+
   els.btnCancelFormatFix.addEventListener('click',closeFormatFix);
   els.confirmFormatCopy.addEventListener('change',function(){els.btnApplyFormatFix.disabled=!els.confirmFormatCopy.checked||state.busy;});
   els.btnApplyFormatFix.addEventListener('click',function(){return action(async function(){if(!formatFixToken||!els.confirmFormatCopy.checked)return;var token=formatFixToken;closeFormatFix();reportSnapshot=null;showReplaceProgress.writeStarted=0;showReplaceProgress({phase:'prepare',percent:0,completed:0,total:0,elapsedMs:0});try{var info=await window.DocumentReview.apply(token,{onProgress:showFormatProgress});els.btnDismissProgress.hidden=false;status('已修复 '+info.issues+' 项，正在重新扫描复查…','busy');var checked=await refreshScan();status(checked?'格式修复完成，已重新扫描。请查看剩余不符合项、待复核项及未覆盖范围；文档尚未自动保存。':'修复已写入，但复查未完成。请重新扫描或撤销格式修复。',checked?'success':'error');}catch(e){hideProgress();reviewResult=null;formatResult=null;state.result=null;reviewSelection={};renderDetail();renderFormats();throw e;}});});
   els.btnUndoFormat.addEventListener('click',function(){return action(async function(){reportSnapshot=null;status('正在恢复上次格式修复…','busy');await window.DocumentReview.undo();var checked=await refreshScan();status(checked?'已恢复上次格式修复的可读属性值，并完成重新扫描。':'格式已恢复，但重新扫描未完成，请重试。',checked?'success':'error');});});
   els.btnExportFormatBackup.addEventListener('click',function(){return action(async function(){var backup=await window.DocumentReview.backup();downloadText(JSON.stringify(backup,null,2),'格式恢复备份-'+Date.now()+'.json');status('已导出格式属性恢复记录；不是完整文档备份，可能包含文档路径，请妥善保管。','success');});});
   async function clear() {await action(async function () {
-    var info = await window.FontAudit.clearHighlight();
+    var info = await window.FontAudit.clearHighlight();activeReviewMarkId='';
     status(info.cleared ? '已恢复 ' + info.cleared + ' 个格式片段，原有高亮色已保留。' : '没有待恢复的标记。','success');
   });}
   els.btnClear.addEventListener('click',clear);
@@ -844,7 +881,7 @@
     els.reportOptions.hidden = true;
     state.result = null; state.selected = ''; state.position = -1;
     formatResult = null; reviewResult = null; reportSnapshot = null; session = null;
-    reviewOverrides = {}; reviewSelection = {}; formatFixToken = null;
+    reviewOverrides = {}; reviewSelection = {}; activeReviewMarkId=''; formatFixToken = null;
     resultStale = ''; configChanged = false;
     activeAudit = 'overview'; resultQuery = ''; resultPage = 0;
     selectedFormatRow = -1; formatLocPos = -1;

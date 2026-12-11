@@ -65,3 +65,9 @@ Build with `npm run package:win` on macOS or Windows. Windows WPS compatibility 
 The source preview adds role-based paragraph/table review, reusable JSON company templates, and explicit repair previews with property backups, undo and rescan. Suspected headings require confirmation; complex objects remain manual. Report export now uses native HTML file saving with readback verification and suffix compatibility. The Mac package includes `reinstall.command` for package validation, unregistering and reinstalling in sequence.
 
 Local regression: 114 passed, one Windows-specific test skipped. New WPS host workflows still require native acceptance testing on both platforms. Both platform ZIPs are available in the v0.5.0-beta.9 prerelease; build both current packages with `npm run package:all` on macOS.
+
+## Source preview: v0.6.0-beta.1
+
+Adds configurable table and image alignment audits, recoverable problem highlighting, selected/bulk format repair previews, compact settings, deterministic project rules and a sample template based on the supplied clause 10.2. Identity terms and native TOC objects can be checked locally; cover pages, possible contact details and image content use explicit manual review queues. Automatic OCR, pixel-color and logo recognition are not implemented. The optional page limit covers the current whole document and is off in the sample template until enabled.
+
+Local regression: 153 passed, six platform/environment tests skipped. New WPS host workflows still require native acceptance testing. Published release assets remain at their previously released versions; the current offline ZIPs can be built with `npm run package:all` on macOS.

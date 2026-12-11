@@ -12,7 +12,7 @@
       <div class="brand">
         <span class="monogram" aria-hidden="true">Aa</span>
         <div class="brand-title">
-          <h1>文档审计 <span id="pluginVersion" class="plugin-version">v0.5.0-beta.12</span></h1>
+          <h1>文档审计 <span id="pluginVersion" class="plugin-version">v0.6.0-beta.1</span></h1>
         </div>
       </div>
       <div class="header-actions">
@@ -59,11 +59,12 @@
     <button type="button" data-state-filter="off"><span>未启用</span><strong id="countOff">0</strong></button>
   </section>
 
-  <div id="status" class="status" role="status" aria-live="polite">准备就绪，扫描文档开始检查。</div>
+  <details id="statusDetails" class="status-disclosure"><summary id="statusSummary">准备就绪</summary><div id="status" class="status" role="status" aria-live="polite">准备就绪，扫描文档开始检查。</div></details>
 
-  <div id="reviewActions" class="review-actions" hidden>
+  <p id="tableProblemSummary" class="config-notice" role="status" hidden></p>
+  <div id="reviewActions" class="review-actions legacy-review-actions" hidden>
     <span id="reviewSelectionCount">未选择修复项</span>
-    <button id="btnPreviewSelected" type="button" disabled>预览选中修复</button>
+    <button id="btnPreviewSelected" type="button" disabled>预览选中修复</button><button id="btnPreviewAllIssues" type="button">预览修复全部明确问题</button><label><input id="allowReviewMarks" type="checkbox">允许临时修改正文高亮（保存前清除；会先恢复已有临时标记）</label><select id="reviewMarkColor" aria-label="问题高亮颜色"></select><button id="btnMarkReview" type="button" disabled>高亮选中问题</button><button id="btnClearReviewMarks" type="button">清除临时高亮</button>
   </div>
 
   <section id="scanProgress" class="scan-progress" hidden>
@@ -100,7 +101,20 @@
           <button type="button" data-preset="all">完整检查</button>
         </div>
         <p class="muted">设置仅保存在本机，不修改文档。完整检查读取对象较多，耗时较长。</p>
-        <div id="auditOptions"></div>
+
+        <details class="settings-group"><summary>项目模板与内容复核设置</summary>
+<button id="btnProjectTemplate" type="button">载入本次 10.2 条款示例模板</button><p class="muted">仅载入草稿，保存并扫描后生效；请核对原文件适用范围，页数上限默认不启用。</p>
+<label>页数上限（完整当前文档）<input id="submissionMaxPages" type="number" min="1" max="100000" placeholder="如 200"></label>
+<label>禁止原生目录<select id="submissionToc"><option value="">不限制</option><option value="1">禁止</option></select></label>
+<label>封面复核<select id="submissionCover"><option value="">不要求</option><option value="1">要求确认无封面</option></select></label>
+<label>禁用身份词（逗号或换行分隔）<textarea id="submissionTerms" rows="3" placeholder="供应商全称、简称、人员姓名；请自行填写"></textarea></label>
+<small class="muted">分别启用对应检查项才生效。确定文本命中不等于最终废标判断；图片颜色、图片表格和徽标逐项人工确认，不做自动 OCR。</small></details>
+<div id="auditOptions"></div>
+<details class="settings-group"><summary>表格对齐（独立检查）</summary>        <fieldset id="tableAuditOptions" class="audit-group"><legend>表格对齐（独立检查）</legend><div class="audit-setting-row"><label class="audit-option"><input id="checkTableAlignment" type="checkbox" data-audit="tableAlignment"><span>表格整体对齐</span></label><label class="audit-inline-target"><span>目标</span><select aria-label="表格整体对齐目标" id="tableAlignmentTarget"><option value="">仅统计（未设目标）</option><option value="0">左对齐</option><option value="1">居中</option><option value="2">右对齐</option></select></label></div><div class="audit-setting-row"><label class="audit-option"><input id="checkCellVertical" type="checkbox" data-audit="cellVerticalAlignment"><span>单元格垂直对齐</span></label><label class="audit-inline-target"><span>目标</span><select aria-label="单元格垂直对齐目标" id="cellVerticalTarget"><option value="">仅统计（未设目标）</option><option value="0">顶端对齐</option><option value="1">上下居中</option><option value="3">底端对齐</option></select></label></div><div class="audit-setting-row"><label class="audit-option"><input id="checkTableText" type="checkbox" data-audit="tableTextAlignment"><span>表内段落水平对齐</span></label><label class="audit-inline-target"><span>目标</span><select aria-label="表内段落水平对齐目标" id="tableTextTarget"><option value="">仅统计（未设目标）</option><option value="0">左对齐</option><option value="1">居中</option><option value="2">右对齐</option><option value="3">两端对齐</option><option value="4">分散对齐</option></select></label></div><small class="muted">开启后在同一行选择目标，保存并扫描后生效；留空仅统计，不判定符合。</small></fieldset></details>
+<details class="settings-group"><summary>图片（独立检查）</summary><div id="imageAuditOptions" class="audit-setting-row"><label class="audit-option"><input id="checkImageAlignment" type="checkbox"><span>图片整体对齐</span></label><label class="audit-inline-target"><span>目标</span><select id="imageAlignmentTarget"><option value="">仅统计（未设目标）</option><option value="0">左对齐</option><option value="1">居中</option><option value="2">右对齐</option></select></label><label class="audit-inline-target"><span>浮动参照</span><select id="imageReferenceTarget"><option value="0">页边距内正文区域</option><option value="1">页面</option><option value="2">文本栏</option></select></label></div></details>
+
+
+
       </div>
 
       <div id="tabGlobal" class="settings-pane" role="tabpanel" hidden>
@@ -112,7 +126,14 @@
             </select>
           </label>
           <p class="muted">留空的项目仅统计；多个字体或字号用逗号分隔。</p>
-          <label>允许字体（逗号分隔）<input id="ruleFonts" placeholder="宋体, 黑体, Calibri"></label>
+          <label>纸张目标<select id="rulePaper"><option value="">不限制</option><option value="A4">A4（允许横向）</option></select></label>
+<label>文字颜色<select id="ruleBlack"><option value="">仅统计</option><option value="1">仅允许显式黑色（自动色待复核）</option></select></label>
+<label>字形标记<select id="ruleEmphasis"><option value="">仅统计</option><option value="1">禁止粗体、斜体及下划线</option></select></label>
+<label>文字高亮<select id="ruleHighlight"><option value="">仅统计</option><option value="1">禁止</option></select></label>
+<label>空段落<select id="ruleEmpty"><option value="">仅统计</option><option value="1">禁止</option></select></label>
+<label>页眉页脚内容<select id="ruleHeader"><option value="">仅统计</option><option value="1">禁止（含图像及字段）</option></select></label>
+<label>页码字段<select id="rulePageNumber"><option value="">仅统计</option><option value="1">禁止 PAGE 字段</option></select></label>
+<label>允许字体（逗号分隔）<input id="ruleFonts" placeholder="宋体, 黑体, Calibri"></label>
           <label>允许字号（磅，逗号分隔）<input id="ruleSizes" placeholder="12, 16, 18"></label>
           <label>对齐方式
             <select id="ruleAlignment">
@@ -379,6 +400,7 @@
 
   <script src="../js/review-rules.js"></script>
   <script src="../js/document-review.js"></script>
+  <script src="../js/submission-audit.js"></script>
   <script src="../js/font-audit-core.js"></script>
   <script src="./audit-model.js"></script>
   <script src="./report.js"></script>

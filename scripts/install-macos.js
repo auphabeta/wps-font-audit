@@ -28,7 +28,7 @@ function run(args) {
   var root = doc.rootElement;
   if (!root || root.isNil() || ObjC.unwrap(root.name) !== 'jsplugins') throw new Error('publish.xml 缺少 jsplugins 根节点，未修改文件。');
   var folder = pkg.name + '_' + pkg.version, destination = target + '/' + folder;
-  var payload = ['index.html','main.js','ribbon.xml','js/font-audit-core.js','js/review-rules.js','js/document-review.js','ui/panel.html','ui/panel.css','ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
+  var payload = ['index.html','main.js','ribbon.xml','js/font-audit-core.js','js/review-rules.js','js/document-review.js','js/submission-audit.js','ui/panel.html','ui/panel.css','ui/panel.js', 'ui/report.js', 'ui/audit-model.js'];
   var ownNodes = [], registrations = [];
   ['jsplugin','jspluginonline'].forEach(function (tag) {
     var nodes = ObjC.unwrap(root.elementsForName($(tag))) || [];

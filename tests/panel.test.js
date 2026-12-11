@@ -347,3 +347,72 @@ test('switching to a new document resets previous scan results while keeping use
   assert.equal(f.bodyClasses.has('theme-slate'),true);
   assert.match(f.elements.status.textContent,/文档B\.docx/);
 });
+
+test('independent table checks default off, save targets, cancel drafts and scan only enabled keys',async()=>{
+ const storage=new Map(),calls=[];
+ const review={async scan(config,template){calls.push({config:JSON.parse(JSON.stringify(config)),template});return {documentName:'sample',items:Object.keys(config).filter(k=>config[k]&&k!=='font').map(key=>({key,status:'complete',rows:[]})),summary:{paragraphs:0,suspects:0,ignored:0},coverage:{tableCells:0,runs:0,missing:[]},template};}};
+ const f=panel(storage,'wps',review);f.elements.btnSettings.events.click();assert.equal(f.elements.tableAlignmentTarget.disabled,true);assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="tableAlignment"/);
+ f.elements.auditOptions.events.change({target:{getAttribute:()=> 'tableAlignment',checked:true}});assert.equal(f.elements.tableAlignmentTarget.disabled,false);f.elements.tableAlignmentTarget.value='1';f.elements.btnSettingsCancel.events.click();
+ await f.elements.btnScan.events.click();assert.equal(calls.length,0);
+ f.elements.btnSettings.events.click();assert.equal(f.elements.tableAlignmentTarget.value,'');
+ for(const key of ['tableAlignment','cellVerticalAlignment','tableTextAlignment'])f.elements.auditOptions.events.change({target:{getAttribute:()=>key,checked:true}});
+ f.elements.tableAlignmentTarget.value='1';f.elements.cellVerticalTarget.value='1';f.elements.tableTextTarget.value='0';f.elements.btnSettingsSave.events.click();
+ assert.equal(calls.length,0);await f.elements.btnScan.events.click();assert.equal(calls.length,1);assert.equal(calls[0].template.tableRules.tableTextAlignment,0);assert.equal(calls[0].template.mode,'distribution');
+ const reopened=panel(storage,'wps',review);reopened.elements.btnSettings.events.click();assert.equal(reopened.elements.tableAlignmentTarget.value,1);assert.equal(reopened.elements.cellVerticalTarget.value,1);
+ reopened.elements.auditOptions.events.change({target:{getAttribute:()=> 'cellVerticalAlignment',checked:false}});reopened.elements.btnSettingsSave.events.click();await reopened.elements.btnScan.events.click();assert.equal(calls[1].config.cellVerticalAlignment,false);assert.equal(calls[1].config.tableAlignment,true);assert.doesNotMatch(reopened.elements.categoryNav.innerHTML,/data-audit-nav="cellVerticalAlignment"/);
+});
+
+test('image alignment default off and targets apply only after saving settings',async()=>{
+ const storage=new Map(),calls=[];const review={async scan(config,template){calls.push({config,template});return {documentName:'sample',items:[{key:'imageAlignment',status:'complete',rows:[]}],summary:{paragraphs:0,suspects:0,ignored:0},coverage:{tableCells:0,runs:0,missing:[]},template};}};
+ const f=panel(storage,'wps',review);f.elements.btnSettings.events.click();assert.equal(f.elements.imageAlignmentTarget.disabled,true);assert.equal(f.elements.imageReferenceTarget.disabled,true);
+ f.elements.auditOptions.events.change({target:{getAttribute:()=> 'imageAlignment',checked:true}});f.elements.imageAlignmentTarget.value='1';f.elements.imageReferenceTarget.value='1';f.elements.btnSettingsCancel.events.click();await f.elements.btnScan.events.click();assert.equal(calls.length,0);
+ f.elements.btnSettings.events.click();f.elements.auditOptions.events.change({target:{getAttribute:()=> 'imageAlignment',checked:true}});assert.equal(f.elements.imageAlignmentTarget.disabled,false);f.elements.imageAlignmentTarget.value='1';f.elements.imageReferenceTarget.value='2';f.elements.btnSettingsSave.events.click();assert.equal(calls.length,0);await f.elements.btnScan.events.click();assert.equal(calls[0].template.imageRules.alignment,1);assert.equal(calls[0].template.imageRules.relativeTo,2);
+ const reopened=panel(storage,'wps',review);reopened.elements.btnSettings.events.click();assert.equal(reopened.elements.imageAlignmentTarget.value,1);assert.equal(reopened.elements.imageReferenceTarget.value,2);
+});
+
+test('bulk repair previews all repairable issues and document marking requires explicit opt-in',async()=>{
+ let previews=[],marks=0;const issue={id:'fix:1',key:'tableAlignment',paragraphId:'p1',repairable:true,status:'不符合',where:'表 1',current:'左',expected:'中',roleLabel:'表格',targets:[]};
+ const api={async scan(){return {documentName:'sample',issues:[issue,{...issue,id:'manual:1',repairable:false,status:'待复核'}],items:[{key:'tableAlignment',status:'complete',rows:[{count:1,locations:[],review:issue}]}],summary:{paragraphs:0,suspects:0,ignored:0},coverage:{tableCells:0,runs:0,missing:[]}};},async preview(ids){previews=Array.from(ids);return {token:'token',entries:1,issues:[{where:'表1',role:'表格',current:'左',expected:'中'}],backup:'备份'};},async mark(){marks++;return {applied:1};},async clearMarks(){return {cleared:1};}};
+ const f=panel(new Map(),'wps',api);f.elements.btnSettings.events.click();f.elements.auditOptions.events.change({target:{getAttribute:()=> 'tableAlignment',checked:true}});f.elements.btnSettingsSave.events.click();await f.elements.btnScan.events.click();
+ await f.elements.btnPreviewAllIssues.events.click();assert.deepEqual(previews,['fix:1']);assert.equal(f.elements.formatFixDialog.hidden,false);assert.equal(f.elements.confirmFormatCopy.checked,false);f.elements.btnCancelFormatFix.events.click();
+ await f.elements.btnMarkReview.events.click();assert.equal(marks,0);assert.match(f.elements.status.textContent,/请先勾选/);
+ f.elements.formatResults.events.change({target:{getAttribute:k=>k==='data-review-select'?'fix:1':null,checked:true}});f.elements.allowReviewMarks.checked=true;f.elements.allowReviewMarks.events.change();assert.equal(f.elements.btnMarkReview.disabled,false);await f.elements.btnMarkReview.events.click();assert.equal(marks,1);
+});
+
+test('table setting switches and targets share the same row without a separate target section',()=>{
+ const html=fs.readFileSync('ui/panel.html','utf8');assert.doesNotMatch(html,/<legend>表格对齐目标<\/legend>/);
+ for(const pair of [['checkTableAlignment','tableAlignmentTarget'],['checkCellVertical','cellVerticalTarget'],['checkTableText','tableTextTarget']])assert.ok(new RegExp('<div class="audit-setting-row">(?:(?!<\/div>)[\\s\\S])*id="'+pair[0]+'"(?:(?!<\/div>)[\\s\\S])*id="'+pair[1]+'"').test(html));
+ const f=panel();f.elements.btnSettings.events.click();f.elements.tableAuditOptions.events.change({target:{getAttribute:()=> 'tableAlignment',checked:true}});assert.equal(f.elements.tableAlignmentTarget.disabled,false);f.elements.tableAlignmentTarget.value='1';f.elements.btnSettingsSave.events.click();f.elements.btnSettings.events.click();assert.equal(f.elements.checkTableAlignment.checked,true);assert.equal(f.elements.tableAlignmentTarget.value,1);
+});
+test('table results default to problems and select-all spans filtered pages but excludes manual and passing rows',async()=>{
+ let selected=[];const issues=Array.from({length:27},(_,i)=>({id:'p'+i,key:'tableAlignment',title:i===26?'合格项目-SECRET':i===25?'待复核项目':'问题-'+String(i).padStart(2,'0'),where:'表 '+i,current:'左',expected:'中',status:i===26?'符合':i===25?'待复核':'不符合',repairable:i<25,tableId:i+1}));
+ const api={async scan(){return {documentName:'sample',issues,items:[{key:'tableAlignment',status:'complete',rows:issues.map(i=>({value:i.title,count:1,locations:[],review:i}))}],summary:{paragraphs:0,suspects:0,ignored:0},coverage:{tableCells:0,runs:0,missing:[]}};},async preview(ids){selected=Array.from(ids);return {token:'x',entries:ids.length,issues:[],backup:''};}};
+ const f=panel(new Map(),'wps',api);f.elements.btnSettings.events.click();f.elements.tableAuditOptions.events.change({target:{getAttribute:()=> 'tableAlignment',checked:true}});f.elements.btnSettingsSave.events.click();await f.elements.btnScan.events.click();f.choose('categoryNav','data-audit-nav','tableAlignment');
+ assert.doesNotMatch(f.elements.formatResults.innerHTML,/合格项目-SECRET/);assert.match(f.elements.formatResults.innerHTML,/26 项/);
+ f.choose('formatResults','data-review-select-all','1');await f.elements.btnPreviewSelected.events.click();assert.equal(selected.length,25);assert.ok(!selected.includes('p25'));f.elements.btnCancelFormatFix.events.click();
+ f.elements.formatResults.events.change({target:{id:'formatStatusFilter',value:'all'}});
+ f.choose('formatResults','data-result-page','1');assert.match(f.elements.formatResults.innerHTML,/合格项目-SECRET|待复核项目/);
+ f.elements.formatResults.events.input({target:{id:'formatSearch',value:'问题-01',selectionStart:5}});f.choose('formatResults','data-review-select-all','1');await f.elements.btnPreviewSelected.events.click();assert.deepEqual(selected,['p1']);
+});
+
+test('current-item highlighting follows detail selection instead of stale repair selection',async()=>{
+ const marks=[];let cleared=0;const issues=[0,1].map(i=>({id:'h'+i,key:'tableAlignment',title:'表 '+(i+1),where:'表 '+(i+1),status:'不符合',repairable:true,current:'左',expected:'中'}));
+ const api={async scan(){return {documentName:'sample',issues,items:[{key:'tableAlignment',status:'complete',rows:issues.map(review=>({review,value:review.title,count:1,locations:[]}))}],summary:{paragraphs:0},coverage:{missing:[]}};},async mark(ids){marks.push(Array.from(ids));return {applied:1};},async clearMarks(){cleared++;return {cleared:1};}};
+ const f=panel(new Map(),'wps',api);f.elements.btnSettings.events.click();f.elements.tableAuditOptions.events.change({target:{getAttribute:()=> 'tableAlignment',checked:true}});f.elements.btnSettingsSave.events.click();await f.elements.btnScan.events.click();f.choose('categoryNav','data-audit-nav','tableAlignment');
+ f.elements.formatResults.events.change({target:{getAttribute:k=>k==='data-review-select'?'h0':null,checked:true}});
+ f.elements.formatResults.events.change({target:{getAttribute:k=>k==='data-review-mark-allow'?'1':null,checked:true}});
+ await f.choose('formatResults','data-review-mark-current','h0');await f.choose('formatResults','data-format-select','1');assert.deepEqual(marks,[['h0'],['h1']]);
+ assert.equal(f.elements.reviewActions.hidden,true);assert.equal(f.elements.tableProblemSummary.hidden,true);assert.match(f.elements.formatResults.innerHTML,/data-review-mark-current="h1"/);assert.doesNotMatch(f.elements.categoryNav.innerHTML,/>tableAlignment</);
+ await f.choose('formatResults','data-review-clear-marks','1');assert.equal(cleared,1);
+});
+test('settings are collapsible with font first and picture target on its own switch row',()=>{
+ const f=panel();f.elements.btnSettings.events.click();assert.match(f.elements.auditOptions.innerHTML,/^<details[^>]* open><summary>字体与字符/);
+ const html=fs.readFileSync('ui/panel.html','utf8');assert.ok(html.indexOf('id="auditOptions"')<html.indexOf('id="tableAuditOptions"'));assert.doesNotMatch(html,/<legend>图片对齐目标/);
+ f.elements.checkImageAlignment.checked=true;f.elements.checkImageAlignment.events.change();assert.equal(f.elements.imageAlignmentTarget.disabled,false);f.elements.imageAlignmentTarget.value='1';f.elements.btnSettingsSave.events.click();f.elements.btnSettings.events.click();assert.equal(f.elements.checkImageAlignment.checked,true);assert.equal(f.elements.imageAlignmentTarget.value,1);
+});
+
+test('project template loads a draft without enabling page limit or applying before save',()=>{
+ const f=panel();f.elements.btnSettings.events.click();f.elements.btnProjectTemplate.events.click();assert.equal(f.elements.rulePaper.value,'A4');assert.equal(f.elements.ruleBlack.value,'1');assert.equal(f.elements.submissionMaxPages.value,200);assert.equal(f.elements.roleIndentChars.value,2);assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="identity"/);
+ f.elements.submissionTerms.value='测试供应商';f.elements.btnSettingsSave.events.click();assert.match(f.elements.categoryNav.innerHTML,/data-audit-nav="identity"/);assert.doesNotMatch(f.elements.categoryNav.innerHTML,/data-audit-nav="pageLimit"/);
+ const stored=JSON.parse(f.storage.get('font-audit-settings-v1'));assert.equal(stored.reviewTemplate.roles.tableBody.lineValue,undefined);assert.deepEqual(stored.reviewTemplate.submissionRules.identityTerms,['测试供应商']);
+});

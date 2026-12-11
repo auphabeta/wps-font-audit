@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '0.5.0-beta.12';
+  var VERSION = '0.6.0-beta.1';
   var CHUNK_SIZE = 4096;
   var MAX_WORD_CHUNK = 32768;
   var MAX_EXCEL_CELLS = 20000;
@@ -688,15 +688,15 @@
     } else throw new Error('无法备份原高亮色，未修改文档。');
   }
 
-  async function highlightFont(fontName, options) {
+  async function highlightFont(fontName, options, custom) {
     var colorIndex = options && options.colorIndex !== undefined ? options.colorIndex : WORD_HIGHLIGHT_INDEX;
     if (typeof colorIndex !== 'number' || !Number.isInteger(colorIndex) || colorIndex < 1 || colorIndex > 16) {
       throw new Error('请选择 WPS 支持的标记颜色。');
     }
-    await assertCurrent();
+    if(custom){await clearHighlight();var current=await documentInfo(getApp(),'wps');if(current.identity!==custom.info.identity||current.fingerprint!==custom.info.fingerprint)throw Error('文档已变化，请重新扫描');if(state.identity!==current.identity||state.fingerprint!==current.fingerprint){state.scanResult=null;state.runs=[];}state.owner=current.doc;state.identity=current.identity;state.fingerprint=current.fingerprint;state.host='wps';}else await assertCurrent();
     if (state.host !== 'wps') throw new Error('本版本仅对 WPS 文字提供经过验证的标记。表格和演示可使用定位。');
     if (!state.highlights.length) await clearHighlight();
-    var targets = state.runs.filter(function (run) { return (normalizeFontName(run.font) || '未识别') === fontName; });
+    var targets = custom?custom.ranges:state.runs.filter(function (run) { return (normalizeFontName(run.font) || '未识别') === fontName; });
     if (!targets.length) throw new Error('没有匹配位置，请重新扫描。');
     // 本次写入单独备份，用于失败回滚；恢复日志只保存每个位置最初的颜色。
     var previous = state.highlights.slice();
@@ -1043,7 +1043,7 @@
   var ATTR_REPLACEMENT_KEY = 'font-audit-attr-replacement-v1';
   var attrReplaceProps = {size:'Size', color:'Color', hidden:'Hidden'};
   var auditFields = {
-    size:['字号',['Size']], color:['文字颜色',['Color']], emphasis:['粗体 / 斜体 / 下划线',['Bold','Italic','Underline']], spacing:['字符间距',['Spacing']], hidden:['隐藏文字',['Hidden']],
+    highlight:['文字高亮',['HighlightColorIndex']],size:['字号',['Size']], color:['文字颜色',['Color']], emphasis:['粗体 / 斜体 / 下划线',['Bold','Italic','Underline']], spacing:['字符间距',['Spacing']], hidden:['隐藏文字',['Hidden']],
     alignment:['对齐方式',['Alignment']], lineSpacing:['行距',['LineSpacingRule','LineSpacing']], paragraphSpacing:['段前 / 段后',['SpaceBefore','SpaceAfter']], indent:['缩进',['FirstLineIndent','LeftIndent','RightIndent']],
     paper:['纸张尺寸与方向',['PageWidth','PageHeight','Orientation']], margins:['页边距',['TopMargin','BottomMargin','LeftMargin','RightMargin']], sections:['分节设置',['SectionStart']]
   };
@@ -1089,7 +1089,7 @@
     function complete(keys){keys.forEach(function(k){if(completed.indexOf(k)<0)completed.push(k);});}
     function result(){return {documentName:before.name,items:completed.map(function(key){return {key:key,rows:rows[key],status:unavailable[key]?'partial':'complete'};})};}
     try {
-    var charKeys=['size','color','emphasis','spacing','hidden'].filter(function(k){return rows[k];});
+    var charKeys=['size','color','emphasis','spacing','hidden','highlight'].filter(function(k){return rows[k];});
     var content=await g(doc,'Content'), start=Number(await g(content,'Start')), end=Number(await g(content,'End'));
     if (!Number.isFinite(start)||!Number.isFinite(end)) throw Error('无法读取正文范围。');
     var ticks=0;
@@ -1098,10 +1098,10 @@
       var range=await call(doc,'Range',[a,b]), font=await g(range,'Font'), split=false;
       for(var k=0;k<charKeys.length;k++) {
         var props=auditFields[charKeys[k]][1];
-        for(var j=0;j<props.length;j++){var value=await g(font,props[j]);if(Math.abs(Number(value))===9999999)split=true;}
+        for(var j=0;j<props.length;j++){var value=await g(charKeys[k]==='highlight'?range:font,props[j]);if(Math.abs(Number(value))===9999999)split=true;}
       }
       if(split&&b-a>1){var mid=Math.floor((a+b)/2);await characters(a,mid);await characters(mid,b);return;}
-      for(var i=0;i<charKeys.length;i++){var ck=charKeys[i];if(ck==='hidden'&&isTriFalse(await g(font,'Hidden')))continue;await add(ck,font,{start:a,end:b},'正文字符 '+a+'–'+b,auditFields[ck][1]);}
+      for(var i=0;i<charKeys.length;i++){var ck=charKeys[i];if(ck==='hidden'&&isTriFalse(await g(font,'Hidden')))continue;await add(ck,ck==='highlight'?range:font,{start:a,end:b},'正文字符 '+a+'–'+b,auditFields[ck][1]);}
       await yieldWork('正在读取字符格式：'+b+' / '+end);
     }
     if(charKeys.length)for(var a=start;a<end;a+=8192)await characters(a,Math.min(end,a+8192));
@@ -1131,13 +1131,14 @@
             if(exists===0||exists===false)continue;
             if(exists==null){if(rows.header)unavailable.header=true;if(rows.pageNumber)unavailable.pageNumber=true;continue;}
             var r=await g(part,'Range'), label='第 '+i+' 节 · '+(kind==='Headers'?'页眉':'页脚')+'（'+['','主','首页','偶数页'][h]+'）';
-            if(rows.header)await add('header',{text:await g(r,'Text'),linked:await g(part,'LinkToPrevious')},loc,label,['text','linked']);
+            if(rows.header){var ht=await g(r,'Text'),hf=await g(await g(r,'Fields'),'Count'),hi=await g(await g(r,'InlineShapes'),'Count'),hs=await g(await g(part,'Shapes'),'Count');var hasContent=ht!=null&&String(ht).replace(/[\s\u0007]/g,'')?true:Number(hf)>0||Number(hi)>0||Number(hs)>0?true:ht==null||hf==null||hi==null||hs==null?null:false;await add('header',{text:ht,linked:await g(part,'LinkToPrevious'),hasContent:hasContent},loc,label,['text','linked','hasContent']);}
             if(rows.pageNumber){var fields=await g(r,'Fields'), n=await g(fields,'Count');if(n==null)unavailable.pageNumber=true;else {var found=0;for(var f=1;f<=n;f++){var field=await call(fields,'Item',[f]);if(Number(await g(field,'Type'))===33)found++;}await add('pageNumber',{PAGE:found,RestartNumberingAtSection:await g(await g(part,'PageNumbers'),'RestartNumberingAtSection'),StartingNumber:await g(await g(part,'PageNumbers'),'StartingNumber')},loc,label,['PAGE','RestartNumberingAtSection','StartingNumber']);}}
           }
         }
         await yieldWork('正在读取分节：'+i+' / '+count);
       }
     }
+    if(rows.pageNumber){var bodyFields=await g(doc,'Fields'),bodyFieldCount=await g(bodyFields,'Count');if(bodyFieldCount==null)unavailable.pageNumber=true;else{var bodyPages=0;for(var bi=1;bi<=Number(bodyFieldCount);bi++){var bodyField=await call(bodyFields,'Item',[bi]);if(Number(await g(bodyField,'Type'))===33){bodyPages++;var fr=await g(bodyField,'Result');await add('pageNumber',{PAGE:1,RestartNumberingAtSection:false,StartingNumber:0},{start:auditPosition(await g(fr,'Start')),end:auditPosition(await g(fr,'End'))},'正文 PAGE 字段',['PAGE']);}await yieldWork('正在读取正文页码字段');}if(!bodyPages)await add('pageNumber',{PAGE:0},{start:NaN,end:NaN},'正文未发现 PAGE 字段',['PAGE']);}}
     complete(sectionKeys);
     if(rows.author||rows.metadata){var properties=await g(doc,'BuiltInDocumentProperties');for(var key of ['author','metadata'])if(rows[key])for(var name of (key==='author'?['Author','Last Author']:['Title','Subject','Keywords','Comments','Creation Date','Last Save Time'])){var item=await call(properties,'Item',[name]);await add(key,item,{start:NaN,end:NaN},name,['Value']);}}
     complete(['author','metadata'].filter(function(k){return rows[k];}));
@@ -1292,9 +1293,11 @@
     await call(app,'ScreenRefresh',[]);
     return {restored:record.items.length,key:record.key};
   }
+  if(typeof global.createSubmissionAudit==='function')global.SubmissionAudit=global.createSubmissionAudit({getApp:getApp,g:g,call:call,documentInfo:documentInfo});
   global.DocumentAudit={scan:scanFormats,locate:locateFormat,replaceFormat:replaceFormat,undoFormatReplacement:undoFormatReplacement};
   if (typeof global.createDocumentReview === 'function') global.DocumentReview=global.createDocumentReview({
     getApp:getApp,g:g,call:call,documentInfo:documentInfo,assertCurrent:assertCurrent,clearHighlight:clearHighlight,
+    markRanges:async function(info,ranges,colorIndex){return highlightFont('审查问题',{colorIndex:colorIndex==null?6:colorIndex},{info:info,ranges:ranges});},
     assertAuditCurrent:async function(){var current=await documentInfo(getApp(),'wps');if(!auditOwner||current.identity!==auditOwner.identity||current.fingerprint!==auditOwner.fingerprint){var e=Error('格式扫描后文档已切换或正文变化，请重新扫描。');e.code='DOCUMENT_CHANGED';throw e;}},
     invalidate:function(){state.scanResult=null;state.runs=[];auditOwner=null;auditRanges={};}
   });

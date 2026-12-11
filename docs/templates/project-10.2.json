@@ -1,0 +1,277 @@
+{
+  "schema": "wps-format-template",
+  "version": 1,
+  "name": "项目示例 · 10.2 技术标格式要求",
+  "mode": "rules",
+  "firstRowHeader": false,
+  "roles": {
+    "body": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "title": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading1": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading2": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading3": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading4": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading5": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading6": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading7": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading8": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "heading9": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "lineRule": 4,
+      "lineValue": 30,
+      "indentChars": 2,
+      "spaceBefore": 0,
+      "spaceAfter": 0
+    },
+    "tableHeader": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "firstLinePt": 0
+    },
+    "tableBody": {
+      "cnFonts": [
+        "宋体"
+      ],
+      "enFonts": [
+        "宋体"
+      ],
+      "sizes": [
+        14
+      ],
+      "alignment": 0,
+      "firstLinePt": 0
+    }
+  },
+  "styleRoles": {},
+  "global": {
+    "mode": "rules",
+    "fonts": "宋体",
+    "sizes": "14",
+    "TopMargin": "2.5",
+    "BottomMargin": "2",
+    "LeftMargin": "2",
+    "RightMargin": "2",
+    "paper": "A4",
+    "blackOnly": "1",
+    "forbidEmphasis": "1",
+    "forbidHighlight": "1",
+    "forbidEmpty": "1",
+    "forbidHeader": "1",
+    "forbidPageNumber": "1"
+  },
+  "checks": {
+    "font": true,
+    "size": true,
+    "color": true,
+    "emphasis": true,
+    "highlight": true,
+    "empty": true,
+    "paper": true,
+    "margins": true,
+    "header": true,
+    "pageNumber": true,
+    "paragraphRoles": true,
+    "tableFormatting": true,
+    "tableAlignment": true,
+    "cellVerticalAlignment": true,
+    "tableTextAlignment": true,
+    "imageAlignment": true,
+    "tocCover": true,
+    "identity": true,
+    "imageContentReview": true,
+    "tableAppearance": true,
+    "pageLimit": false
+  },
+  "tableRules": {
+    "tableAlignment": 1,
+    "cellVerticalAlignment": 1,
+    "tableTextAlignment": 0
+  },
+  "imageRules": {
+    "alignment": 1,
+    "relativeTo": 0
+  },
+  "submissionRules": {
+    "maxPages": 200,
+    "forbidToc": true,
+    "forbidCover": true,
+    "identityTerms": []
+  }
+}

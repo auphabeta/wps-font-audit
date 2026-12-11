@@ -16,6 +16,11 @@ function packageWindows(){
   }
   fs.writeFileSync(path.join(folder,'package.json'),JSON.stringify({name:pkg.name,version:pkg.version},null,2)+'\n');
   fs.copyFileSync(path.join(root,'docs/role-review.md'),path.join(folder,'角色格式审查指南.md'));
+  fs.copyFileSync(path.join(root,'docs/table-alignment-audit.md'),path.join(folder,'表格对齐审计指南.md'));
+  fs.copyFileSync(path.join(root,'docs/image-alignment-audit.md'),path.join(folder,'图片对齐审计指南.md'));
+  fs.copyFileSync(path.join(root,'docs/review-actions.md'),path.join(folder,'问题高亮与修复指南.md'));
+  fs.copyFileSync(path.join(root,'docs/project-requirements.md'),path.join(folder,'项目规则与复核指南.md'));
+  fs.copyFileSync(path.join(root,'docs/templates/project-10.2.json'),path.join(folder,'项目10.2示例模板.json'));
   fs.writeFileSync(path.join(folder,'安装与使用说明.txt'),'\ufeff'+fs.readFileSync(path.join(root,'docs/distribution-windows.md'),'utf8').replace(/\r?\n/g,'\r\n'),'utf8');
   fs.rmSync(zip,{force:true});
   if(process.platform==='darwin')execFileSync('/usr/bin/ditto',['-c','-k','--keepParent','--norsrc',folder,zip]);
